@@ -15,6 +15,8 @@ On one Wio Tracker L2, each tool flashed the same 813,792-byte factory BIN three
 
 The browser baseline loaded the original npm bundle. It was byte-identical to the installed SenseCraft App dependency, with no application acceleration patch loaded.
 
+For the 385,008-byte Watcher desktop clock, median full-flash time across three runs at 3 Mbaud was **5.67 s in the native CLI** and **5.56 s in Chrome**. All six device MD5 checks passed. Espressif’s hosted web flasher and stock CLI did not finish the image on this Watcher. [Desktop clock measurements](docs/benchmarks/watcher-desktop-clock.json)
+
 On the 12,482,033-byte Watcher image at 3 Mbaud, median full-flash time across three runs was **78.89 s in the native CLI** and **80.99 s in Chrome**. All six runs verified the device MD5. Espressif’s hosted web flasher at all four available rates and its stock Python CLI did not complete this image, so a relative Watcher speedup is unavailable. [Measurements and reproduction](docs/benchmarks/README.md)
 
 ## What you can do

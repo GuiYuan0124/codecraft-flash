@@ -1,0 +1,442 @@
+{
+  "date": "2026-12-01",
+  "device": "SenseCAP Watcher, bottom USB-C ESP32-S3 interface",
+  "pcbRevision": null,
+  "host": "macOS 26.5.2 arm64",
+  "application": {
+    "hubId": "128748",
+    "name": "Watcher 桌面时钟",
+    "material": "113991315",
+    "hubFullFlash": false
+  },
+  "image": {
+    "bytes": 385008,
+    "address": 0,
+    "sha256": "a32c43df10605300b891fd94df13b0b57d1fa91f8d9438f42c88b131406a5cdf",
+    "md5": "0bbbb47aecdd802cb772894c804e03e8"
+  },
+  "workload": {
+    "writePolicy": "full-image",
+    "erasePolicy": "touched-sectors",
+    "compression": true,
+    "verify": "device MD5",
+    "byteReadbackInTimedRuns": false
+  },
+  "sdkVersion": "0.1.0-rc.8",
+  "timing": "SDK operation elapsed time. Port selection, later byte readback and physical boot observation are outside the timer.",
+  "native": {
+    "runs3M": [
+      {
+        "status": "verified",
+        "baud": 3000000,
+        "backend": "rust-native-esp32s3",
+        "programmedBytes": 385008,
+        "readbackBytes": 0,
+        "effectiveBlockBytes": 16384,
+        "compressedBytes": 202841,
+        "digests": [
+          {
+            "offset": 0,
+            "length": 385008,
+            "md5": "0bbbb47aecdd802cb772894c804e03e8"
+          }
+        ],
+        "elapsedMs": 5581.516667,
+        "prepareMs": 9.657,
+        "connectMs": 2479.1707079999996,
+        "writeMs": 2549.714417,
+        "verifyMs": 436.805417,
+        "frameRetries": 0,
+        "rangeReplays": 0,
+        "connectionRetries": 0
+      },
+      {
+        "status": "verified",
+        "baud": 3000000,
+        "backend": "rust-native-esp32s3",
+        "programmedBytes": 385008,
+        "readbackBytes": 0,
+        "effectiveBlockBytes": 16384,
+        "compressedBytes": 202841,
+        "digests": [
+          {
+            "offset": 0,
+            "length": 385008,
+            "md5": "0bbbb47aecdd802cb772894c804e03e8"
+          }
+        ],
+        "elapsedMs": 5671.723375,
+        "prepareMs": 9.895584000000001,
+        "connectMs": 2548.7727919999998,
+        "writeMs": 2568.797167,
+        "verifyMs": 438.19295800000003,
+        "frameRetries": 0,
+        "rangeReplays": 0,
+        "connectionRetries": 0
+      },
+      {
+        "status": "verified",
+        "baud": 3000000,
+        "backend": "rust-native-esp32s3",
+        "programmedBytes": 385008,
+        "readbackBytes": 0,
+        "effectiveBlockBytes": 16384,
+        "compressedBytes": 202841,
+        "digests": [
+          {
+            "offset": 0,
+            "length": 385008,
+            "md5": "0bbbb47aecdd802cb772894c804e03e8"
+          }
+        ],
+        "elapsedMs": 6571.401416000001,
+        "prepareMs": 13.485291,
+        "connectMs": 3457.119875,
+        "writeMs": 2558.9510419999997,
+        "verifyMs": 437.071334,
+        "frameRetries": 0,
+        "rangeReplays": 0,
+        "connectionRetries": 1
+      }
+    ],
+    "medianElapsedMs": 5671.723375,
+    "matchedSiteRates": [
+      {
+        "baud": 921600,
+        "status": "failed",
+        "stage": "connect",
+        "reason": "JEDEC capacity: ESP opcode 0x0a: serial reply timed out"
+      },
+      {
+        "baud": 115200,
+        "status": "failed",
+        "stage": "write",
+        "reason": "write interval at 0x0: FLASH_DEFL_DATA checksum rejected before programming (C1/00)"
+      }
+    ]
+  },
+  "web": {
+    "runs3M": [
+      {
+        "status": "verified",
+        "baud": 3000000,
+        "backend": "rust-wasm-esp32s3",
+        "programmedBytes": 385008,
+        "readbackBytes": 0,
+        "effectiveBlockBytes": 16384,
+        "compressedBytes": 202841,
+        "digests": [
+          {
+            "length": 385008,
+            "md5": "0bbbb47aecdd802cb772894c804e03e8",
+            "offset": 0
+          }
+        ],
+        "elapsedMs": 5522.400000000001,
+        "prepareMs": 41.9,
+        "connectMs": 2328.9,
+        "writeMs": 2603.2000000000003,
+        "verifyMs": 441.100001,
+        "frameRetries": 0,
+        "rangeReplays": 0,
+        "connectionRetries": 0
+      },
+      {
+        "status": "verified",
+        "baud": 3000000,
+        "backend": "rust-wasm-esp32s3",
+        "programmedBytes": 385008,
+        "readbackBytes": 0,
+        "effectiveBlockBytes": 16384,
+        "compressedBytes": 202841,
+        "digests": [
+          {
+            "length": 385008,
+            "md5": "0bbbb47aecdd802cb772894c804e03e8",
+            "offset": 0
+          }
+        ],
+        "elapsedMs": 5556.5,
+        "prepareMs": 41,
+        "connectMs": 2356.1,
+        "writeMs": 2613.5,
+        "verifyMs": 440.300001,
+        "frameRetries": 0,
+        "rangeReplays": 0,
+        "connectionRetries": 0
+      },
+      {
+        "status": "verified",
+        "baud": 3000000,
+        "backend": "rust-wasm-esp32s3",
+        "programmedBytes": 385008,
+        "readbackBytes": 0,
+        "effectiveBlockBytes": 16384,
+        "compressedBytes": 202841,
+        "digests": [
+          {
+            "length": 385008,
+            "md5": "0bbbb47aecdd802cb772894c804e03e8",
+            "offset": 0
+          }
+        ],
+        "elapsedMs": 5568.7,
+        "prepareMs": 43.4,
+        "connectMs": 2349.700001,
+        "writeMs": 2628.6999990000004,
+        "verifyMs": 444.300001,
+        "frameRetries": 0,
+        "rangeReplays": 0,
+        "connectionRetries": 0
+      }
+    ],
+    "medianElapsedMs": 5556.5,
+    "matchedSiteRates": [
+      {
+        "baud": 921600,
+        "status": "failed",
+        "stage": "connect",
+        "reason": "JEDEC capacity: ESP opcode 0x0a: serial reply timed out"
+      },
+      {
+        "status": "verified",
+        "baud": 115200,
+        "backend": "rust-wasm-esp32s3",
+        "programmedBytes": 385008,
+        "readbackBytes": 0,
+        "effectiveBlockBytes": 16384,
+        "compressedBytes": 202841,
+        "digests": [
+          {
+            "length": 385008,
+            "md5": "0bbbb47aecdd802cb772894c804e03e8",
+            "offset": 0
+          }
+        ],
+        "elapsedMs": 26711.299999000003,
+        "prepareMs": 41.5,
+        "connectMs": 2264.099999,
+        "writeMs": 23852.6,
+        "verifyMs": 445,
+        "frameRetries": 0,
+        "rangeReplays": 0,
+        "connectionRetries": 0
+      }
+    ]
+  },
+  "officialWeb": {
+    "url": "https://espressif.github.io/esptool-js/",
+    "bundleSha256": "228777e1ef93c6e5bbe8308f1bd607f3ccbd87860c4a70d685726e00c20d4949",
+    "chrome": "158.0.8127.89",
+    "attempts": [
+      {
+        "baud": 921600,
+        "status": "failed",
+        "stage": "RAM stub upload",
+        "reportedStatus": [
+          1,
+          7
+        ],
+        "firmwareBytesWritten": 0
+      },
+      {
+        "baud": 460800,
+        "status": "failed",
+        "stage": "RAM stub upload",
+        "reportedStatus": [
+          1,
+          7
+        ],
+        "firmwareBytesWritten": 0
+      },
+      {
+        "baud": 230400,
+        "status": "failed",
+        "stage": "RAM stub upload",
+        "reportedStatus": [
+          1,
+          7
+        ],
+        "firmwareBytesWritten": 0
+      },
+      {
+        "baud": 115200,
+        "status": "failed",
+        "stage": "RAM stub upload",
+        "reportedStatus": [
+          1,
+          7
+        ],
+        "firmwareBytesWritten": 0
+      }
+    ]
+  },
+  "stockCLI": {
+    "version": "5.7.0",
+    "attempts": [
+      {
+        "baud": 3000000,
+        "stub": true,
+        "attempt": 1,
+        "exitCode": 2,
+        "verified": false,
+        "processSeconds": 0.9969,
+        "reason": "ERROR: A fatal error occurred: Failed to write to target RAM (result was 0107: Checksum error)"
+      },
+      {
+        "baud": 921600,
+        "stub": true,
+        "attempt": 1,
+        "exitCode": 2,
+        "verified": false,
+        "processSeconds": 1.0472,
+        "reason": "ERROR: A fatal error occurred: Failed to write to target RAM (result was 0107: Checksum error)"
+      },
+      {
+        "baud": 115200,
+        "stub": true,
+        "attempt": 1,
+        "exitCode": 2,
+        "verified": false,
+        "processSeconds": 1.0836,
+        "reason": "ERROR: A fatal error occurred: Failed to write to target RAM (result was 0107: Checksum error)"
+      },
+      {
+        "baud": 3000000,
+        "stub": false,
+        "attempt": 1,
+        "exitCode": 2,
+        "verified": false,
+        "processSeconds": 2.7696,
+        "reason": "ERROR: A fatal error occurred: Failed to write compressed data to flash after seq 0 (result was 0105: The format of the received message is invalid)"
+      },
+      {
+        "baud": 921600,
+        "stub": false,
+        "attempt": 1,
+        "exitCode": 2,
+        "verified": false,
+        "processSeconds": 3.6676,
+        "reason": "ERROR: A fatal error occurred: Serial data stream stopped: Possible serial noise or corruption."
+      },
+      {
+        "baud": 460800,
+        "stub": false,
+        "attempt": 1,
+        "exitCode": 2,
+        "verified": false,
+        "processSeconds": 2.8682,
+        "reason": "ERROR: A fatal error occurred: Failed to write compressed data to flash after seq 0 (result was 0105: The format of the received message is invalid)"
+      },
+      {
+        "baud": 115200,
+        "stub": false,
+        "attempt": 1,
+        "exitCode": 2,
+        "verified": false,
+        "processSeconds": 3.0521,
+        "reason": "ERROR: A fatal error occurred: Failed to write compressed data to flash after seq 0 (result was 0105: The format of the received message is invalid)"
+      }
+    ]
+  },
+  "supplementalFlashWithPreResetReadback": {
+    "operation": "flash",
+    "status": "verified",
+    "programmedBytes": 385008,
+    "readbackBytes": 385008,
+    "digests": [
+      {
+        "offset": 0,
+        "length": 385008,
+        "md5": "0bbbb47aecdd802cb772894c804e03e8"
+      }
+    ]
+  },
+  "postBootVerification": {
+    "firstAttempt": {
+      "status": "failed",
+      "reason": "device MD5 mismatch at 0x0",
+      "rootCause": null
+    },
+    "afterNativeReflash": {
+      "operation": "verify",
+      "status": "verified",
+      "programmedBytes": 0,
+      "readbackBytes": 385008,
+      "digests": [
+        {
+          "offset": 0,
+          "length": 385008,
+          "md5": "0bbbb47aecdd802cb772894c804e03e8"
+        }
+      ],
+      "backend": "rust-native-esp32s3"
+    },
+    "outsideNvs": {
+      "status": "verified",
+      "programmedBytes": 0,
+      "readbackBytes": 360432,
+      "digests": [
+        {
+          "offset": 0,
+          "length": 36864,
+          "md5": "1bf67d10fcab9ee985a2b37cffe28f62"
+        },
+        {
+          "offset": 61440,
+          "length": 323568,
+          "md5": "e1ffdbe7efc4268767326427f7cd492f"
+        }
+      ]
+    },
+    "nvs": {
+      "status": "verified",
+      "programmedBytes": 0,
+      "readbackBytes": 24576,
+      "digests": [
+        {
+          "offset": 36864,
+          "length": 24576,
+          "md5": "5c65ae66b72ed07bba39174eb31762ed"
+        }
+      ]
+    },
+    "supplementalWebFlash": {
+      "operation": "flash",
+      "status": "verified",
+      "programmedBytes": 385008,
+      "readbackBytes": 385008,
+      "digests": [
+        {
+          "length": 385008,
+          "md5": "0bbbb47aecdd802cb772894c804e03e8",
+          "offset": 0
+        }
+      ],
+      "backend": "rust-wasm-esp32s3"
+    },
+    "nativeVerifyAfterWebReboot": {
+      "operation": "verify",
+      "status": "verified",
+      "programmedBytes": 0,
+      "readbackBytes": 385008,
+      "digests": [
+        {
+          "offset": 0,
+          "length": 385008,
+          "md5": "0bbbb47aecdd802cb772894c804e03e8"
+        }
+      ],
+      "backend": "rust-native-esp32s3"
+    }
+  },
+  "bootAfterReadback": {
+    "observedAt": "2026-12-01T07:47:18.278230+00:00",
+    "sampleSeconds": 12,
+    "rom": true,
+    "flashBoot": true,
+    "loadedApp": true,
+    "application": true,
+    "panic": false
+  }
+}

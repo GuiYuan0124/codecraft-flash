@@ -15,6 +15,19 @@
 
 执行顺序分别为 esptool → CodeCraft、CodeCraft → esptool、esptool → CodeCraft。本次中位耗时减少 **0.186 秒（2.7%）**。早期一次 4 KiB 写块测试中，原版 esptool 为 7.07 秒，CodeCraft 原生 Rust CLI 为 7.15 秒。不同设备、链路、块大小和镜像会改变结果，此结论仅适用于这里测量的 L2 镜像全量烧录。
 
+## Watcher 桌面时钟
+
+2026 年 12 月 1 日，从 CodeCraft Hub 应用 128748 的部署记录重新下载 `merged-binary.bin`。镜像共 **385,008 字节**，地址为 `0x0`。Hub 声明 `full_flash=false`。本测试强制重写整份 BIN，仅擦除镜像覆盖的扇区。两端都使用同一台 Watcher 的底部 USB-C ESP 接口、3 Mbaud、压缩和 16 KiB 写块。耗时来自 SDK 单次操作计时，包含设备 MD5 校验。
+
+| CodeCraft Flash rc.8 | 第 1 轮 | 第 2 轮 | 第 3 轮 | 中位数 |
+| --- | ---: | ---: | ---: | ---: |
+| 原生 CLI，Go / Rust | 5.58 s | 5.67 s | 6.57 s | **5.67 s** |
+| Google Chrome，TypeScript / Rust WASM | 5.52 s | 5.56 s | 5.57 s | **5.56 s** |
+
+乐鑫官网的 Web Serial 烧录器在 921600、460800、230400、115200 四档均报 RAM stub 上传状态 `1,7`，尚未开始写入固件。原版 Python esptool 5.7.0 在 3 Mbaud、921600、115200 三档均报 RAM 校验错误 `0107`，四次额外的 `--no-stub` 压缩写入也未完成。两项原版对照均缺少可用于计算相对提速的全刷耗时。[乐鑫官方烧录页](https://espressif.github.io/esptool-js/)
+
+在相同的 115200 下，CodeCraft Chrome 单轮全刷 **26.71 秒**，原生 CLI 在写入阶段失败。921600 下，CodeCraft 两端都在读取 JEDEC 容量时失败。第三轮 Chrome 全刷之后第一次独立校验返回整段 MD5 不匹配，原因未确定。追加的原生和 Chrome 全刷均在复位前读回全部 385,008 字节，与源 BIN 逐字节一致。Chrome 再次烧录并启动后，原生 CLI 独立读回全部字节也一致，最终重启记录确认应用已加载并开始运行。该启动观察未验证屏幕显示和对时功能。[逐轮数据、镜像哈希和读回结果](watcher-desktop-clock.json)
+
 ## SenseCAP Watcher 全量烧录
 
 2026 年 12 月 1 日，在同一台 Watcher 的底部 USB-C ESP 接口上测试。离线助手工厂 BIN 共 12,482,033 字节，从 `0x0` 写入整份镜像，擦除涉及的扇区。CodeCraft 开启压缩，使用 16 KiB 写块。每轮均完成设备 MD5 校验。表内是 SDK 报告的单次操作耗时，串口选择和重启后的启动观察单独进行。

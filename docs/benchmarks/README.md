@@ -15,6 +15,19 @@ We matched all 52 esptool Python and JSON files in the installed CLI against Esp
 
 The order was esptool → CodeCraft, CodeCraft → esptool, then esptool → CodeCraft. Median elapsed time decreased by **0.186 s (2.7%)** in this sample. An earlier single pair with 4 KiB CodeCraft blocks measured 7.07 s for stock esptool and 7.15 s for CodeCraft's native Rust CLI. Board, transport, block size and workload matter. These measurements cover complete writes of one L2 image.
 
+## Watcher desktop clock
+
+On December 1, 2026, we downloaded `merged-binary.bin` from the deployment record for CodeCraft Hub application 128748. The image is **385,008 bytes** with a flash address of `0x0`. The Hub record declares `full_flash=false`. This benchmark forced a complete rewrite of the BIN and erased the sectors it covers. Both clients used the same Watcher's bottom USB-C ESP interface, 3 Mbaud, compression and 16 KiB write blocks. SDK operation times include device MD5 verification.
+
+| CodeCraft Flash rc.8 | Run 1 | Run 2 | Run 3 | Median |
+| --- | ---: | ---: | ---: | ---: |
+| Native CLI, Go / Rust | 5.58 s | 5.67 s | 6.57 s | **5.67 s** |
+| Google Chrome, TypeScript / Rust WASM | 5.52 s | 5.56 s | 5.57 s | **5.56 s** |
+
+At 921600, 460800, 230400 and 115200 baud, Espressif’s hosted Web Serial flasher returned status `1,7` while uploading the RAM stub, before any firmware write. Stock Python esptool 5.7.0 returned RAM checksum error `0107` at 3 Mbaud, 921600 and 115200. Four additional compressed `--no-stub` attempts also failed to complete. Neither stock baseline produced a full-flash duration for computing a relative speedup. [Espressif’s official web flasher](https://espressif.github.io/esptool-js/)
+
+At a matched 115200 baud, one CodeCraft Chrome run completed in **26.71 s**, while the native CLI failed during writing. At 921600 both CodeCraft clients failed while reading JEDEC capacity. The first independent verification after Chrome run 3 returned a whole-image MD5 mismatch. Its cause remains undetermined. Supplemental native and Chrome flashes each matched all 385,008 bytes before reset. After the supplemental Chrome flash and reboot, an independent native readback also matched every byte. The final boot log showed the application loading and starting. The boot observation did not test the display or clock synchronization. [Per-run data, image hashes and readback results](watcher-desktop-clock.json)
+
 ## SenseCAP Watcher full-image flash
 
 On December 1, 2026, both clients used the same Watcher's bottom USB-C ESP interface and the same 12,482,033-byte offline-assistant factory BIN at address `0x0`. CodeCraft rewrote the full image, erased the affected sectors, used compression and 16 KiB write blocks, and verified the device MD5 on every run. The table uses SDK operation times. Manual port selection and the separate boot observation are outside the timer.

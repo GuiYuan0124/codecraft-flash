@@ -15,6 +15,8 @@ Wio Tracker L2 使用同一份 813,792 字节工厂 BIN、原生 USB、115200 �
 
 浏览器基线直接加载 npm 原包，其 bundle 与 SenseCraft App 安装的依赖逐字节一致，本次未加载应用的加速补丁。
 
+Watcher 桌面时钟的合并 BIN 共 385,008 字节。3 Mbaud 三轮全刷中位数为原生 CLI **5.67 秒**、Chrome **5.56 秒**，六轮均通过设备 MD5。乐鑫官网烧录器和原版 CLI 在同一 Watcher 上均未完成这份镜像。[桌面时钟测试](docs/benchmarks/watcher-desktop-clock.json)
+
 Watcher 指定镜像共 12,482,033 字节。3 Mbaud 三轮全刷的中位数为原生 CLI **78.89 秒**、Chrome **80.99 秒**，六轮均通过设备 MD5 校验。乐鑫官方网页的四档波特率和 Python 原版 CLI 均未取得全刷成功耗时，因此 Watcher 暂无相对提速百分比。 [运行记录及复现方法](docs/benchmarks/README.zh_CN.md)
 
 ## 支持的操作
