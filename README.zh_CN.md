@@ -50,3 +50,7 @@ bash scripts/build-native.sh
 [设备目录](go/targets.json)包含八款 ESP32-S3 的板型配置。Wio Tracker L2 与 SenseCAP Watcher 已完成真机验证，八款板型均通过模拟 ROM 写入和校验测试。Watcher 使用底部 USB-C 的 ESP 接口。SenseCAP Indicator 需要指定 `dx` 或 `gx` 变体。SDK 接受未签名、未加密的合并工厂镜像。应用参数配置取决于固件是否实现相应协议。
 
 [清单格式](contracts/manifest-v1.schema.json) · [部署示例](examples/typed-form-deployment.json) · [Rust CLI](rust/README.zh_CN.md) · [乐鑫 RAM stub 来源](go/assets/PROVENANCE.md)
+
+## 许可证
+
+CodeCraft Flash 使用 [Apache-2.0](LICENSE) 许可证。第三方组件遵循各自许可证。参见 [Espressif RAM stub 来源说明](go/assets/PROVENANCE.md)。

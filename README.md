@@ -50,3 +50,7 @@ The [usage guide](docs/usage/README.md) covers the browser test page, local inst
 The [catalog](go/targets.json) contains eight ESP32-S3 board profiles. Wio Tracker L2 and SenseCAP Watcher were tested on physical hardware. All eight profiles passed simulated ROM write and verify tests. Watcher uses the bottom USB-C ESP interface. SenseCAP Indicator requires an explicit `dx` or `gx` variant. The SDK accepts unsigned, unencrypted merged factory images. Application configuration depends on the firmware's own protocol support.
 
 [Manifest schema](contracts/manifest-v1.schema.json) · [Example deployment](examples/typed-form-deployment.json) · [Rust CLI](rust/README.md) · [Espressif stub attribution](go/assets/PROVENANCE.md)
+
+## License
+
+CodeCraft Flash is licensed under [Apache-2.0](LICENSE). Third-party components retain their respective licenses. See the [Espressif RAM stub attribution](go/assets/PROVENANCE.md).
