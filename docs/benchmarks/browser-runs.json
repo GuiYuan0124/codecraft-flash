@@ -1,0 +1,94 @@
+{
+  "date": "2026-12-01",
+  "host": "macOS 26.5.2 arm64",
+  "stockPackage": "esptool-js@0.5.7",
+  "stockDistribution": "https://registry.npmjs.org/esptool-js/-/esptool-js-0.5.7.tgz",
+  "stockBundleSha256": "a2bc5bcbb3811e48781de165f2267f9c9c51e63fac7e8866765745e8a197cec0",
+  "stockBundleMatchedInstalledSenseCraftDependency": true,
+  "appAccelerationPatchLoaded": false,
+  "codecraft": "CodeCraft Flash rc.8 Web SDK, Rust WASM, writeBlockBytes=16384",
+  "metric": "Browser wall seconds from loader creation/API invocation through verified compressed full-image write, reset and disconnect. Firmware file selection, package module imports and port selection are outside the timer. The CodeCraft per-run worker and WASM initialization are inside the timer.",
+  "chrome": "158.0.8127.89",
+  "l2": {
+    "target": "esp-idf/wio-tracker-l2",
+    "baud": 115200,
+    "sizeBytes": 813792,
+    "sha256": "c917c7752c231c8d7b6504b2fa0f8023dea97688679499272fee45edefd30f7a",
+    "runs": [
+      {
+        "round": 1,
+        "tool": "stock",
+        "verified": true,
+        "wallSeconds": 9.1096
+      },
+      {
+        "round": 1,
+        "tool": "codecraft",
+        "verified": true,
+        "wallSeconds": 6.8411
+      },
+      {
+        "round": 2,
+        "tool": "codecraft",
+        "verified": true,
+        "wallSeconds": 6.8541
+      },
+      {
+        "round": 2,
+        "tool": "stock",
+        "verified": true,
+        "wallSeconds": 9.0828
+      },
+      {
+        "round": 3,
+        "tool": "stock",
+        "verified": true,
+        "wallSeconds": 9.0693
+      },
+      {
+        "round": 3,
+        "tool": "codecraft",
+        "verified": true,
+        "wallSeconds": 6.8127
+      }
+    ]
+  },
+  "watcher": {
+    "target": "esp-idf/sensecap-watcher",
+    "baud": 3000000,
+    "sizeBytes": 12482033,
+    "sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+    "runs": [
+      {
+        "round": 1,
+        "tool": "stock",
+        "verified": false,
+        "stage": "connect",
+        "reason": "Error: Guru Meditation Error detected",
+        "wallSeconds": 0.7627
+      },
+      {
+        "round": 1,
+        "tool": "codecraft",
+        "verified": true,
+        "wallSeconds": 80.7957
+      },
+      {
+        "round": 2,
+        "tool": "stock",
+        "verified": false,
+        "stage": "connect",
+        "reason": "Error: Guru Meditation Error detected",
+        "wallSeconds": 0.7688
+      },
+      {
+        "round": 3,
+        "tool": "stock",
+        "verified": false,
+        "stage": "connect",
+        "reason": "Error: Guru Meditation Error detected",
+        "wallSeconds": 0.7704
+      }
+    ]
+  }
+}

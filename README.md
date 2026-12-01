@@ -4,11 +4,18 @@
 
 Flash an ESP32-S3 factory image from a Go CLI or a Chrome page. Both clients run the same Rust engine, check the image against its manifest and verify the device's MD5 before resetting the board.
 
-## Measured performance
+## Performance against stock flashers
 
-On a Wio Tracker L2, CodeCraft Flash wrote and verified an **813,792-byte image in 6.72 s**, compared with **6.91 s using Espressif esptool 5.7.0**. These are median process wall times from three runs per tool on the same board at 115200 baud. The **2.7% reduction** applies to this full-image workload.
+On one Wio Tracker L2, each tool flashed the same 813,792-byte factory BIN three times over native USB at a configured 115200 baud. All runs verified the device MD5 and reset the board. Times are medians within each interface.
 
-On SenseCAP Watcher, the native Rust engine wrote and verified **12,482,033 bytes in 81.53 s** at 3 Mbaud with 16 KiB write blocks. Its 4 KiB baseline took 91.39 s, a **10.8% reduction in median elapsed time**. A fresh rc.8 run finished in **79.09 s**. Stock esptool stopped during RAM stub upload on the tested Watcher, so the Watcher percentage compares two CodeCraft configurations. [Measurements, run counts and reproduction commands](docs/benchmarks/README.md)
+| Interface | Stock baseline | CodeCraft Flash rc.8 | Less elapsed time |
+| --- | --- | --- | ---: |
+| Go CLI | Espressif Python esptool 5.7.0 · 6.91 s | Native Rust · 6.72 s | **2.7%** |
+| Chrome | Stock npm esptool-js 0.5.7 used by SenseCraft App · 9.08 s | Rust WASM · 6.84 s | **24.7%** |
+
+The browser baseline loaded the original npm bundle. It was byte-identical to the installed SenseCraft App dependency, with no application acceleration patch loaded.
+
+On the 12,482,033-byte Watcher image, CodeCraft completed a verified full flash in 79.09 s from the CLI and 80.80 s in Chrome. Neither stock flasher completed on the tested Watcher, so no relative speedup is reported for that board. [Measurements and reproduction](docs/benchmarks/README.md)
 
 ## What you can do
 

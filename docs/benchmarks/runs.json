@@ -201,5 +201,11 @@
   "earlierL2SinglePairSeconds": {
     "esptool": 7.068210916011594,
     "nativeRust4KiB": 7.145925666991388
+  },
+  "stockPackageIntegrity": {
+    "version": "5.7.0",
+    "distribution": "esptool-5.7.0.tar.gz",
+    "distributionSha256": "cc5e66bfa7e0e01ac814c12618abf56e2d793d92827820f65755c6c128034da5",
+    "matchedPythonAndJsonFiles": 52
   }
 }

@@ -4,11 +4,18 @@
 
 通过 Go CLI 或 Chrome 网页烧录 ESP32-S3 工厂镜像。两个入口使用同一份 Rust 内核，按清单核对镜像，在设备端 MD5 校验通过后复位。
 
-## 实测性能
+## 对比原版烧录工具
 
-在 Wio Tracker L2 上，全量写入并校验 **813,792 字节**，CodeCraft Flash 用时 **6.72 秒**，乐鑫原版 **esptool 5.7.0 用时 6.91 秒**。相同设备、固件和 115200 波特率，每款工具各测三轮，比较从进程启动到退出的中位数。此工况下，CodeCraft 的**总耗时减少 2.7%**。
+Wio Tracker L2 使用同一份 813,792 字节工厂 BIN、原生 USB、115200 波特率。每款工具全刷三轮，均完成设备 MD5 校验和复位。表中为各自入口的中位耗时。
 
-在 SenseCAP Watcher 上，原生 Rust 内核以 3 Mbaud、16 KiB 写块全量写入并校验 **12,482,033 字节，中位用时 81.53 秒**。相同内核使用 4 KiB 写块时为 91.39 秒，**中位耗时减少 10.8%**。本轮 rc.8 全刷实测为 **79.09 秒**。原版 esptool 在这台 Watcher 上未通过 RAM stub 上传，因此 Watcher 的百分比来自 CodeCraft 两种配置之间的对比。[原始测量值、轮次和复现命令](docs/benchmarks/README.zh_CN.md)
+| 入口 | 原版基线 | CodeCraft Flash rc.8 | 耗时减少 |
+| --- | --- | --- | ---: |
+| Go CLI | 乐鑫 Python esptool 5.7.0 · 6.91 秒 | 原生 Rust · 6.72 秒 | **2.7%** |
+| Chrome | SenseCraft App 所用的 npm 原包 esptool-js 0.5.7 · 9.08 秒 | Rust WASM · 6.84 秒 | **24.7%** |
+
+浏览器基线直接加载 npm 原包，其 bundle 与 SenseCraft App 安装的依赖逐字节一致，本次未加载应用的加速补丁。
+
+Watcher 指定镜像为 12,482,033 字节，CodeCraft 原生 CLI 全刷 79.09 秒，Chrome 全刷 80.80 秒。原版 Python 和浏览器工具均未取得成功耗时，Watcher 暂无可报告的相对提速。 [测量数据与复现方法](docs/benchmarks/README.zh_CN.md)
 
 ## 支持的操作
 
