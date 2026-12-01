@@ -15,9 +15,23 @@
 
 执行顺序分别为 esptool → CodeCraft、CodeCraft → esptool、esptool → CodeCraft。本次中位耗时减少 **0.186 秒（2.7%）**。早期一次 4 KiB 写块测试中，原版 esptool 为 7.07 秒，CodeCraft 原生 Rust CLI 为 7.15 秒。不同设备、链路、块大小和镜像会改变结果，此结论仅适用于这里测量的 L2 镜像全量烧录。
 
-## SenseCAP Watcher 对比原版 esptool
+## SenseCAP Watcher 全量烧录
 
-在 3 Mbaud 工况下，原版 esptool 5.7.0 上传 RAM stub 时收到 ROM 校验错误 `0107`，固件写入量为零。CodeCraft Flash rc.8 全量写入并校验同一份 12,482,033 字节镜像，用时 79.09 秒。这台设备没有原版成功耗时，无法计算提速比例。PCB 修订号未知。[逐轮记录](runs.json)
+2026 年 12 月 1 日，在同一台 Watcher 的底部 USB-C ESP 接口上测试。离线助手工厂 BIN 共 12,482,033 字节，从 `0x0` 写入整份镜像，擦除涉及的扇区。CodeCraft 开启压缩，使用 16 KiB 写块。每轮均完成设备 MD5 校验。表内是 SDK 报告的单次操作耗时，串口选择和重启后的启动观察单独进行。
+
+| CodeCraft Flash rc.8，3 Mbaud | 第 1 轮 | 第 2 轮 | 第 3 轮 | 中位数 |
+| --- | ---: | ---: | ---: | ---: |
+| 原生 CLI，Go / Rust | 77.60 s | 78.89 s | 78.92 s | **78.89 s** |
+| Google Chrome，TypeScript / Rust WASM | 80.99 s | 81.13 s | 80.97 s | **80.99 s** |
+
+| 乐鑫原版 | 已测波特率 | Watcher 真机结果 |
+| --- | --- | --- |
+| Python esptool 5.7.0，默认 stub | 3,000,000、921,600 | 上传 RAM stub 时报 `0107` 校验错误，固件写入 0 字节 |
+| 乐鑫官网 esptool-js，Chrome Web Serial | 921,600、460,800、230,400、115,200 | 页面提供的四档全部在上传 RAM stub 时报状态 `1,7`，固件写入 0 字节 |
+
+以同一波特率 921,600 复测 CodeCraft，CLI 和 Chrome 均在读取 JEDEC Flash 容量时失败。另用 Python 原版的 `--no-stub` 直接尝试 ROM 压缩写入，四档测试都未完成。原版工具没有取得这份 Watcher 镜像的成功耗时，因此没有可计算的相对提速。最终一次重启观察到应用从 Flash 加载并开始运行。PCB 修订号未知。[乐鑫官方烧录页面](https://espressif.github.io/esptool-js/) · [每轮耗时、错误及启动记录](watcher-full-flash.json)
+
+复现网页测试时，在官方页面选择 Web Serial 和 Watcher 的 ESP 串口，点 Connect。连接成功后选择完整 BIN，地址填 `0x0`，Flash Mode、Frequency、Size 选 `keep`，保持 Erase all 关闭，再点 Program。第一次使用 Chrome 串口选择框，其余三次复用同一站点已授权并核对过的端口。记录中的 bundle SHA-256 标识本次官网实际提供的脚本。
 
 ## Chrome 对比 SenseCraft App 的原版依赖
 
@@ -28,7 +42,7 @@
 | esptool-js 0.5.7 | 9.110 s | 9.083 s | 9.069 s | 9.083 s |
 | CodeCraft Web rc.8 | 6.841 s | 6.854 s | 6.813 s | 6.841 s |
 
-Watcher 指定镜像为 12,482,033 字节，CodeCraft 原生 CLI 全刷 79.09 秒，Chrome 全刷 80.80 秒。原版 Python 和浏览器工具均未取得成功耗时，Watcher 暂无可报告的相对提速。
+此前的 3 Mbaud 单轮测试中，CodeCraft 原生 CLI 进程在同一 Watcher 镜像上耗时 79.09 秒，Chrome 调用耗时 80.80 秒。该组样本使用历史记录中的外部计时口径。[CLI 数据](runs.json) · [浏览器数据](browser-runs.json)
 
 Watcher 原包的三次尝试都在 `connect` 阶段报 `Guru Meditation Error detected`，尚未调用 `writeFlash`。
 

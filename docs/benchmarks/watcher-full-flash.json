@@ -1,0 +1,372 @@
+{
+  "date": "2026-12-01",
+  "device": "SenseCAP Watcher, bottom USB-C ESP interface",
+  "pcbRevision": null,
+  "socRevision": "ESP32-S3 v0.2",
+  "host": "macOS 26.5.2 arm64",
+  "image": {
+    "bytes": 12482033,
+    "address": 0,
+    "sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+    "md5": "dc175cbee1c5089a5218703f02868684"
+  },
+  "workload": {
+    "writePolicy": "full-image",
+    "erasePolicy": "touched-sectors",
+    "compression": true,
+    "verify": "device MD5",
+    "byteReadback": false
+  },
+  "native": {
+    "stockVersion": "5.7.0",
+    "codecraft": {
+      "version": "0.1.0-rc.8",
+      "equalRateAttempt": {
+        "baud": 921600,
+        "status": "failed",
+        "stage": "connect",
+        "reason": "JEDEC capacity probe timed out before firmware write"
+      },
+      "fullImageRuns": [
+        {
+          "backend": "rust-native-esp32s3",
+          "baud": 3000000,
+          "effectiveBlockBytes": 16384,
+          "status": "verified",
+          "elapsedMs": 77595.2175,
+          "prepareMs": 97.86825,
+          "connectMs": 2238.965208,
+          "writeMs": 61027.206333,
+          "verifyMs": 14129.163167,
+          "programmedBytes": 12482033,
+          "compressedBytes": 6439796,
+          "digests": [
+            {
+              "offset": 0,
+              "length": 12482033,
+              "md5": "dc175cbee1c5089a5218703f02868684"
+            }
+          ],
+          "frameRetries": 0,
+          "rangeReplays": 0,
+          "connectionRetries": 0,
+          "readbackBytes": 0
+        },
+        {
+          "backend": "rust-native-esp32s3",
+          "baud": 3000000,
+          "effectiveBlockBytes": 16384,
+          "status": "verified",
+          "elapsedMs": 78890.83516700001,
+          "prepareMs": 100.90266700000001,
+          "connectMs": 2514.890292,
+          "writeMs": 62032.081374999994,
+          "verifyMs": 14136.81025,
+          "programmedBytes": 12482033,
+          "compressedBytes": 6439796,
+          "digests": [
+            {
+              "offset": 0,
+              "length": 12482033,
+              "md5": "dc175cbee1c5089a5218703f02868684"
+            }
+          ],
+          "frameRetries": 0,
+          "rangeReplays": 0,
+          "connectionRetries": 0,
+          "readbackBytes": 0
+        },
+        {
+          "backend": "rust-native-esp32s3",
+          "baud": 3000000,
+          "effectiveBlockBytes": 16384,
+          "status": "verified",
+          "elapsedMs": 78920.05166699999,
+          "prepareMs": 97.77195900000001,
+          "connectMs": 2175.029917,
+          "writeMs": 62398.781125,
+          "verifyMs": 14143.115542,
+          "programmedBytes": 12482033,
+          "compressedBytes": 6439796,
+          "digests": [
+            {
+              "offset": 0,
+              "length": 12482033,
+              "md5": "dc175cbee1c5089a5218703f02868684"
+            }
+          ],
+          "frameRetries": 0,
+          "rangeReplays": 0,
+          "connectionRetries": 0,
+          "readbackBytes": 0
+        }
+      ],
+      "medianElapsedMs": 78890.83516700001
+    },
+    "bootAfterVerifiedWrite": {
+      "observedAt": "2026-12-01T06:55:00.959868+00:00",
+      "sampleSeconds": 12,
+      "rom": true,
+      "flashBoot": true,
+      "loadedApp": true,
+      "application": true,
+      "panic": false
+    },
+    "stockFullImageAttempts": [
+      {
+        "tool": "esptool 5.7.0",
+        "stub": true,
+        "baud": 3000000,
+        "verified": false,
+        "exitCode": 2,
+        "seconds": 1.1540250000252854,
+        "reason": "ERROR: A fatal error occurred: Failed to write to target RAM (result was 0107: Checksum error)"
+      },
+      {
+        "tool": "esptool 5.7.0",
+        "stub": true,
+        "baud": 921600,
+        "exitCode": 2,
+        "seconds": 1.156,
+        "verified": false,
+        "reason": "ERROR: A fatal error occurred: Failed to write to target RAM (result was 0107: Checksum error)"
+      },
+      {
+        "tool": "esptool 5.7.0",
+        "stub": false,
+        "baud": 3000000,
+        "exitCode": 2,
+        "seconds": 30.383,
+        "verified": false,
+        "reason": "ERROR: A fatal error occurred: Failed to write compressed data to flash after seq 0 (result was 0105: The format of the received message is invalid)"
+      },
+      {
+        "tool": "esptool 5.7.0",
+        "stub": false,
+        "baud": 921600,
+        "exitCode": 2,
+        "seconds": 3.555,
+        "verified": false,
+        "reason": "ERROR: A fatal error occurred: Unable to verify flash chip connection (No more data to read from the serial port. This can have many causes, for troubleshooting steps visit: https://docs.espressif.com/projects/esptool/en/latest/troubleshooting.html)."
+      },
+      {
+        "tool": "esptool 5.7.0",
+        "stub": false,
+        "baud": 460800,
+        "exitCode": 2,
+        "seconds": 30.395,
+        "verified": false,
+        "reason": "ERROR: A fatal error occurred: Failed to write compressed data to flash after seq 0 (result was 0105: The format of the received message is invalid)"
+      },
+      {
+        "tool": "esptool 5.7.0",
+        "stub": false,
+        "baud": 115200,
+        "exitCode": 2,
+        "seconds": 30.714,
+        "verified": false,
+        "reason": "ERROR: A fatal error occurred: Failed to write compressed data to flash after seq 0 (result was 0105: The format of the received message is invalid)"
+      }
+    ],
+    "stockDiagnosticProbes": {
+      "lowerBaudFlashId": [
+        {
+          "baud": 57600,
+          "command": "flash-id",
+          "verifiedProbe": false,
+          "seconds": 1.77,
+          "exitCode": 2,
+          "reason": "ERROR: A fatal error occurred: Failed to write to target RAM (result was 0107: Checksum error)"
+        },
+        {
+          "baud": 38400,
+          "command": "flash-id",
+          "verifiedProbe": false,
+          "seconds": 2.31,
+          "exitCode": 2,
+          "reason": "ERROR: A fatal error occurred: Failed to write to target RAM (result was 0107: Checksum error)"
+        },
+        {
+          "baud": 9600,
+          "command": "flash-id",
+          "verifiedProbe": false,
+          "seconds": 8.43,
+          "exitCode": 2,
+          "reason": "ERROR: A fatal error occurred: Failed to connect to ESP32-S3: No serial data received."
+        }
+      ],
+      "uncompressedRomSector": {
+        "baud": 3000000,
+        "stub": false,
+        "compressed": false,
+        "address": 1114112,
+        "inputBytes": 4096,
+        "verified": false,
+        "seconds": 1.018,
+        "exitCode": 2,
+        "reason": "ERROR: A fatal error occurred: Failed to write to target flash after seq 0 (result was 0105: The format of the received message is invalid)"
+      }
+    }
+  },
+  "browser": {
+    "officialPage": "https://espressif.github.io/esptool-js/",
+    "officialBundle": "typescript.e1370194.js",
+    "bundleSha256": "228777e1ef93c6e5bbe8308f1bd607f3ccbd87860c4a70d685726e00c20d4949",
+    "uiBaudRates": [
+      921600,
+      460800,
+      230400,
+      115200
+    ],
+    "chrome": "158.0.8127.89",
+    "officialSiteAttempts": [
+      {
+        "baud": 921600,
+        "stage": "RAM stub upload",
+        "status": "failed",
+        "reportedStatus": [
+          1,
+          7
+        ],
+        "firmwareBytesWritten": 0,
+        "selection": "Chrome serial chooser"
+      },
+      {
+        "baud": 460800,
+        "stage": "RAM stub upload",
+        "status": "failed",
+        "reportedStatus": [
+          1,
+          7
+        ],
+        "firmwareBytesWritten": 0,
+        "selection": "existing grant for the same port, checked against OS descriptor"
+      },
+      {
+        "baud": 230400,
+        "stage": "RAM stub upload",
+        "status": "failed",
+        "reportedStatus": [
+          1,
+          7
+        ],
+        "firmwareBytesWritten": 0,
+        "selection": "existing grant for the same port, checked against OS descriptor"
+      },
+      {
+        "baud": 115200,
+        "stage": "RAM stub upload",
+        "status": "failed",
+        "reportedStatus": [
+          1,
+          7
+        ],
+        "firmwareBytesWritten": 0,
+        "selection": "existing grant for the same port, checked against OS descriptor"
+      }
+    ],
+    "codecraft": {
+      "version": "0.1.0-rc.8",
+      "equalRateAttempt": {
+        "baud": 921600,
+        "status": "failed",
+        "stage": "connect",
+        "reason": "JEDEC capacity: invalid ESP reply size for opcode 0x0a"
+      },
+      "fullImageRuns": [
+        {
+          "backend": "rust-wasm-esp32s3",
+          "baud": 3000000,
+          "effectiveBlockBytes": 16384,
+          "status": "verified",
+          "elapsedMs": 80994.20000099999,
+          "prepareMs": 952.9,
+          "connectMs": 2330.7000009999997,
+          "writeMs": 63408,
+          "verifyMs": 14199.299999,
+          "programmedBytes": 12482033,
+          "compressedBytes": 6439796,
+          "digests": [
+            {
+              "length": 12482033,
+              "md5": "dc175cbee1c5089a5218703f02868684",
+              "offset": 0
+            }
+          ],
+          "frameRetries": 1,
+          "rangeReplays": 0,
+          "connectionRetries": 0,
+          "readbackBytes": 0
+        },
+        {
+          "backend": "rust-wasm-esp32s3",
+          "baud": 3000000,
+          "effectiveBlockBytes": 16384,
+          "status": "verified",
+          "elapsedMs": 81130.9,
+          "prepareMs": 952.4,
+          "connectMs": 2350.2999999999997,
+          "writeMs": 63521,
+          "verifyMs": 14202.199999999999,
+          "programmedBytes": 12482033,
+          "compressedBytes": 6439796,
+          "digests": [
+            {
+              "length": 12482033,
+              "md5": "dc175cbee1c5089a5218703f02868684",
+              "offset": 0
+            }
+          ],
+          "frameRetries": 0,
+          "rangeReplays": 0,
+          "connectionRetries": 0,
+          "readbackBytes": 0
+        },
+        {
+          "backend": "rust-wasm-esp32s3",
+          "baud": 3000000,
+          "effectiveBlockBytes": 16384,
+          "status": "verified",
+          "elapsedMs": 80974.09999999999,
+          "prepareMs": 953.9000010000001,
+          "connectMs": 2338.4,
+          "writeMs": 63381.100000000006,
+          "verifyMs": 14196.9,
+          "programmedBytes": 12482033,
+          "compressedBytes": 6439796,
+          "digests": [
+            {
+              "length": 12482033,
+              "md5": "dc175cbee1c5089a5218703f02868684",
+              "offset": 0
+            }
+          ],
+          "frameRetries": 0,
+          "rangeReplays": 0,
+          "connectionRetries": 0,
+          "readbackBytes": 0
+        }
+      ],
+      "medianElapsedMs": 80994.20000099999
+    }
+  },
+  "timing": "Elapsed time reported by the SDK for each full-image operation. Manual port selection, optional flash readback and the separate boot observation are outside the timer. A failed attempt has no full-flash duration.",
+  "bootAfterOfficialConnectionTests": {
+    "observedAt": "2026-12-01T07:19:11.114248+00:00",
+    "sampleSeconds": 12,
+    "rom": true,
+    "flashBoot": true,
+    "loadedApp": true,
+    "application": true,
+    "panic": false
+  },
+  "bootAfterLastWrite": {
+    "observedAt": "2026-12-01T07:24:51.908129+00:00",
+    "sampleSeconds": 12,
+    "rom": true,
+    "flashBoot": true,
+    "loadedApp": true,
+    "application": true,
+    "panic": false
+  }
+}

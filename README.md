@@ -15,7 +15,7 @@ On one Wio Tracker L2, each tool flashed the same 813,792-byte factory BIN three
 
 The browser baseline loaded the original npm bundle. It was byte-identical to the installed SenseCraft App dependency, with no application acceleration patch loaded.
 
-On the 12,482,033-byte Watcher image, CodeCraft completed a verified full flash in 79.09 s from the CLI and 80.80 s in Chrome. Neither stock flasher completed on the tested Watcher, so no relative speedup is reported for that board. [Measurements and reproduction](docs/benchmarks/README.md)
+On the 12,482,033-byte Watcher image at 3 Mbaud, median full-flash time across three runs was **78.89 s in the native CLI** and **80.99 s in Chrome**. All six runs verified the device MD5. Espressif’s hosted web flasher at all four available rates and its stock Python CLI did not complete this image, so a relative Watcher speedup is unavailable. [Measurements and reproduction](docs/benchmarks/README.md)
 
 ## What you can do
 

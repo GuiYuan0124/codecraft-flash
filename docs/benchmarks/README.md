@@ -15,9 +15,23 @@ We matched all 52 esptool Python and JSON files in the installed CLI against Esp
 
 The order was esptool → CodeCraft, CodeCraft → esptool, then esptool → CodeCraft. Median elapsed time decreased by **0.186 s (2.7%)** in this sample. An earlier single pair with 4 KiB CodeCraft blocks measured 7.07 s for stock esptool and 7.15 s for CodeCraft's native Rust CLI. Board, transport, block size and workload matter. These measurements cover complete writes of one L2 image.
 
-## SenseCAP Watcher versus stock esptool
+## SenseCAP Watcher full-image flash
 
-At 3 Mbaud, stock esptool 5.7.0 returned ROM checksum error `0107` during RAM stub upload and wrote zero firmware bytes. CodeCraft Flash rc.8 wrote and verified the same 12,482,033-byte image in 79.09 s. There is no stock completion time on this unit from which to compute a speedup. PCB revision was unavailable. [Run record](runs.json)
+On December 1, 2026, both clients used the same Watcher's bottom USB-C ESP interface and the same 12,482,033-byte offline-assistant factory BIN at address `0x0`. CodeCraft rewrote the full image, erased the affected sectors, used compression and 16 KiB write blocks, and verified the device MD5 on every run. The table uses SDK operation times. Manual port selection and the separate boot observation are outside the timer.
+
+| CodeCraft Flash rc.8 at 3 Mbaud | Run 1 | Run 2 | Run 3 | Median |
+| --- | ---: | ---: | ---: | ---: |
+| Native CLI, Go / Rust | 77.60 s | 78.89 s | 78.92 s | **78.89 s** |
+| Google Chrome, TypeScript / Rust WASM | 80.99 s | 81.13 s | 80.97 s | **80.99 s** |
+
+| Espressif baseline | Baud settings tested | Watcher result |
+| --- | --- | --- |
+| Python esptool 5.7.0, default stub | 3,000,000 and 921,600 | ROM checksum error `0107` during RAM stub upload. Zero firmware bytes written. |
+| Hosted esptool-js page, Chrome Web Serial | 921,600, 460,800, 230,400 and 115,200 | All four settings offered by the page returned status `1,7` during RAM stub upload. Zero firmware bytes written. |
+
+At the matched 921,600 setting, both the CodeCraft CLI and Chrome client also failed while reading JEDEC flash capacity. Four additional compressed `--no-stub` attempts with the stock Python CLI did not complete. Neither Espressif baseline has a verified elapsed time for this image, so a relative Watcher speedup cannot be calculated. The final reboot log showed the application loading from flash and starting. PCB revision was unavailable. [Espressif’s official flasher](https://espressif.github.io/esptool-js/) · [Per-run timings, failures and boot observations](watcher-full-flash.json)
+
+To reproduce the browser baseline, select Web Serial and the Watcher's ESP port on the official page, then click Connect. After a successful connection, select the complete BIN at `0x0`, keep flash mode, frequency and size, leave Erase all unchecked, and click Program. The first attempt used Chrome’s serial chooser. The remaining three reused the same site’s granted port and checked its OS descriptor. The run record identifies the exact bundle served by Espressif by SHA-256.
 
 ## Chrome versus the unpatched SenseCraft App dependency
 
@@ -28,7 +42,7 @@ Chrome 158.0.8127.89 loaded the stock npm distribution of esptool-js 0.5.7 direc
 | esptool-js 0.5.7 | 9.110 s | 9.083 s | 9.069 s | 9.083 s |
 | CodeCraft Web rc.8 | 6.841 s | 6.854 s | 6.813 s | 6.841 s |
 
-On the 12,482,033-byte Watcher image, CodeCraft completed a verified full flash in 79.09 s from the CLI and 80.80 s in Chrome. Neither stock flasher completed on the tested Watcher, so no relative speedup is reported for that board.
+In the earlier 3 Mbaud harness, a single CodeCraft CLI process took 79.09 s and a single Chrome invocation took 80.80 s on the same Watcher image. These wall-clock samples use the timing boundaries in the archived runs. [CLI data](runs.json) · [Browser data](browser-runs.json)
 
 The stock package reported `Error: Guru Meditation Error detected` in the `connect` phase on all three Watcher attempts, before the call to writeFlash.
 
