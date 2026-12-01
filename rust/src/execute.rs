@@ -1,0 +1,409 @@
+//! Identity-bound full programming, independent device digest and optional complete byte comparison.
+use crate::{
+    chip::Chip,
+    image::{self, Chunk},
+    plan::{profile, Plan},
+    wire::words,
+};
+use anyhow::{Context, Result};
+use md5::{Digest, Md5};
+use serde::Serialize;
+use std::{
+    path::Path,
+    thread::sleep,
+    time::{Duration, Instant},
+};
+
+/// Factory programming or read-only verification.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Operation {
+    Flash,
+    Verify,
+}
+/// Completed timings in milliseconds. Elapsed includes host preparation.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Outcome {
+    status: &'static str,
+    operation: &'static str,
+    sha256: String,
+    baud: u32,
+    capacity_bytes: usize,
+    effective_block_bytes: usize,
+    covered_bytes: usize,
+    erased_only_bytes: usize,
+    programmed_bytes: usize,
+    compressed_bytes: usize,
+    readback_bytes: usize,
+    write_retries: usize,
+    connection_retries: usize,
+    frame_retries: usize,
+    range_replays: usize,
+    readback_retries: usize,
+    readback_bauds: Vec<u32>,
+    readback_block_bytes: Vec<usize>,
+    digests: Vec<RegionDigest>,
+    prepare_ms: f64,
+    connect_ms: f64,
+    write_ms: f64,
+    verify_ms: f64,
+    readback_ms: f64,
+    reset_ms: f64,
+    elapsed_ms: f64,
+}
+#[derive(Serialize)]
+struct RegionDigest {
+    offset: usize,
+    length: usize,
+    md5: String,
+}
+fn milliseconds(at: Instant) -> f64 {
+    at.elapsed().as_secs_f64() * 1000.
+}
+pub(crate) fn write_chunk(
+    chip: &mut Chip,
+    c: &Chunk,
+    budget: &mut usize,
+    frame_retries: &mut usize,
+) -> Result<()> {
+    let block = chip.block;
+    let s = &mut chip.wire;
+    s.ack(
+        0x10,
+        &words(&[
+            c.len.next_multiple_of(4) as u32,
+            c.compressed.len().div_ceil(block) as u32,
+            block as u32,
+            c.offset as u32,
+        ]),
+        0,
+    )?;
+    for (i, data) in c.compressed.chunks(block).enumerate() {
+        loop {
+            match s.data_command(0x11, i, data) {
+                Ok(()) => break,
+                Err(e) if *budget > 0 && e.is::<crate::wire::RejectedChecksum>() => {
+                    // Espressif esp-flasher-stub v2.0.0, src/command_handler.c s_flash_defl_data:
+                    // C1/00 returns before s_pending_post_process is set. The stream has not advanced.
+                    *budget -= 1;
+                    *frame_retries += 1;
+                    crate::diagnostics::retry(
+                        "write",
+                        "write.frame_retry",
+                        Some(c.offset),
+                        format_args!("Retry compressed frame {i}: {e:#}"),
+                    );
+                    crate::monitor::retry()?;
+                    s.conservative = true;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    }
+    s.ack(0x12, &words(&[1]), 0)
+}
+fn read_chunk(c: &mut Chip, offset: usize, bytes: &[u8], block: usize) -> Result<()> {
+    let got = crate::read::receive(c, offset, bytes.len(), block)?;
+    if let Some(i) = got.iter().zip(bytes).position(|(a, b)| a != b) {
+        anyhow::bail!("flash byte mismatch at {:#x}", offset + i);
+    }
+    Ok(())
+}
+/// Identify the selected chip, check its JEDEC size and return it to the application.
+pub fn probe(port: &str, target: &str) -> Result<usize> {
+    Ok(probe_details(port, target)?.0)
+}
+/// Qualified flash capacity, USB bridge and RAM upload retry count.
+pub fn probe_details(port: &str, target: &str) -> Result<(usize, (u16, u16), usize)> {
+    let mut chip = Chip::connect(port, &profile(target)?, 115200, 4096, None)?;
+    let n = chip.capacity;
+    chip.wire.reset()?;
+    Ok((n, chip.wire.usb, chip.connection_retries))
+}
+/// Execute a validated deployment. Validate the input file before touching the serial port.
+/// A lost acknowledgement replays the same interval after checking chip identity again.
+pub fn run(
+    plan: &Plan,
+    path: &Path,
+    port: &str,
+    mode: Operation,
+    readback: bool,
+    jobs: usize,
+    erase_padding: bool,
+) -> Result<Outcome> {
+    let start = Instant::now();
+    crate::diagnostics::stage("prepare", "Validate and prepare the firmware image");
+    crate::monitor::begin(plan.write_bytes(), mode == Operation::Flash, readback)?;
+    let data = image::load(path, plan)?;
+    execute_bytes(
+        plan,
+        &data,
+        port,
+        mode,
+        readback,
+        jobs,
+        erase_padding,
+        start,
+    )
+}
+/// Validate caller-supplied bytes before opening the transport.
+pub fn run_bytes(
+    plan: &Plan,
+    data: &[u8],
+    port: &str,
+    mode: Operation,
+    readback: bool,
+    jobs: usize,
+) -> Result<Outcome> {
+    let start = Instant::now();
+    crate::diagnostics::stage("prepare", "Validate and prepare the firmware image");
+    crate::monitor::begin(plan.write_bytes(), mode == Operation::Flash, readback)?;
+    image::validate(data, plan)?;
+    execute_bytes(plan, data, port, mode, readback, jobs, false, start)
+}
+#[allow(clippy::too_many_arguments)]
+fn execute_bytes(
+    plan: &Plan,
+    data: &[u8],
+    port: &str,
+    mode: Operation,
+    readback: bool,
+    jobs: usize,
+    erase_padding: bool,
+    start: Instant,
+) -> Result<Outcome> {
+    let p = profile(&plan.target)?;
+    let chunks = if mode == Operation::Flash {
+        image::prepare(data, plan, jobs)?
+    } else {
+        Vec::new()
+    };
+    let prepare_ms = milliseconds(start);
+    let at = Instant::now();
+    crate::diagnostics::stage(
+        "connect",
+        "Identify the chip and qualify the Flash capacity",
+    );
+    crate::monitor::stage("connect", 0)?;
+    let mut chip = Chip::connect(port, &p, plan.baud, plan.block_bytes, None)?;
+    let (identity, capacity, block) = (chip.identity, chip.capacity, chip.block);
+    crate::diagnostics::info(
+        "connect",
+        "device.identified",
+        None,
+        format_args!(
+            "ESP32-S3, {capacity} flash bytes, {} baud, {block}-byte write blocks",
+            plan.baud
+        ),
+    );
+    let mut connection_retries = chip.connection_retries;
+    let connect_ms = milliseconds(at);
+    let at = Instant::now();
+    let mut erased_only = 0;
+    let (mut programmed, mut compressed, mut range_replays, mut frame_retries) = (0, 0, 0, 0);
+    let mut conservative_session = false;
+    if mode == Operation::Flash {
+        crate::diagnostics::stage("write", "Program the selected Flash ranges");
+        crate::monitor::stage("write", 0)?;
+    }
+    for chunk in chunks {
+        let erase_only = erase_padding
+            && erase_eligible(chunk.offset, &data[chunk.offset..chunk.offset + chunk.len]);
+        let mut budget = plan.max_retries;
+        chip.wire.conservative = conservative_session;
+        loop {
+            let result = if erase_only {
+                // Espressif RAM stub ERASE_REGION takes offset and size. Only whole sectors in the image qualify.
+                chip.wire
+                    .cmd(
+                        0xd1,
+                        &words(&[chunk.offset as u32, chunk.len as u32]),
+                        0,
+                        Duration::from_secs(30),
+                    )
+                    .map(|_| ())
+            } else {
+                write_chunk(&mut chip, &chunk, &mut budget, &mut frame_retries)
+            };
+            match result {
+                Ok(()) => break,
+                Err(e) if budget == 0 => {
+                    return Err(e.context(format!("write interval at {:#x}", chunk.offset)))
+                }
+                Err(e) => {
+                    crate::diagnostics::retry(
+                        "write",
+                        "write.range_retry",
+                        Some(chunk.offset),
+                        format_args!("Replay write interval: {e:#}"),
+                    );
+                    range_replays += 1;
+                    crate::monitor::retry()?;
+                    budget -= 1;
+                    conservative_session = true;
+                    drop(chip);
+                    sleep(Duration::from_millis(200));
+                    chip = Chip::connect(port, &p, plan.baud, plan.block_bytes, Some(identity))?;
+                    connection_retries += chip.connection_retries;
+                    chip.wire.conservative = true;
+                }
+            }
+        }
+        if erase_only {
+            erased_only += chunk.len;
+        } else {
+            programmed += chunk.len;
+            compressed += chunk.compressed.len();
+        }
+        crate::monitor::stage("write", programmed + erased_only)?;
+    }
+    let write_ms = milliseconds(at);
+    let at = Instant::now();
+    crate::diagnostics::stage("verify", "Compare device MD5 for the selected ranges");
+    crate::monitor::stage("verify", 0)?;
+    let mut verified = 0;
+    let mut digests = Vec::new();
+    for r in &plan.ranges {
+        let expected = Md5::digest(&data[r.offset..r.offset + r.length]);
+        let timeout = Duration::from_secs(5 + (r.length as u64 * 12).div_ceil(1048576));
+        let actual = chip
+            .wire
+            .cmd(
+                0x13,
+                &words(&[r.offset as u32, r.length as u32, 0, 0]),
+                0,
+                timeout,
+            )?
+            .1;
+        if actual[..] != expected[..] {
+            if mode == Operation::Verify {
+                chip.wire.reset()?;
+            }
+            anyhow::bail!("device MD5 mismatch at {:#x}", r.offset);
+        }
+        let md5 = hex::encode(actual);
+        crate::diagnostics::info(
+            "verify",
+            "verify.md5_matched",
+            Some(r.offset),
+            format_args!("Device MD5 matched {md5} for {} bytes", r.length),
+        );
+        digests.push(RegionDigest {
+            offset: r.offset,
+            length: r.length,
+            md5,
+        });
+        verified += r.length;
+        crate::monitor::stage("verify", verified)?;
+    }
+    let verify_ms = milliseconds(at);
+    let at = Instant::now();
+    let (mut read_bytes, mut read_retries) = (0, 0);
+    let mut baud = plan.baud;
+    let default_packet = if chip.wire.watcher { 512 } else { 4096 };
+    let mut packet = block.min(plan.native_read_block.unwrap_or(default_packet));
+    let (mut bauds, mut packets) = (Vec::new(), Vec::new());
+    if readback {
+        crate::diagnostics::stage("readback", "Read back and compare the selected bytes");
+        crate::monitor::stage("readback", 0)?;
+        bauds.push(baud);
+        packets.push(packet);
+        for r in &plan.ranges {
+            for offset in (r.offset..r.offset + r.length).step_by(plan.range_bytes) {
+                let bytes = &data[offset..(offset + plan.range_bytes).min(r.offset + r.length)];
+                for attempt in 0..=plan.max_retries {
+                    match read_chunk(&mut chip, offset, bytes, packet) {
+                        Ok(()) => break,
+                        Err(e) if attempt == plan.max_retries => {
+                            return Err(e.context(format!("readback interval at {offset:#x}")))
+                        }
+                        Err(e) => {
+                            read_retries += 1;
+                            crate::monitor::retry()?;
+                            crate::diagnostics::retry(
+                                "readback",
+                                "readback.retry",
+                                Some(offset),
+                                format_args!("Retry readback interval: {e:#}"),
+                            );
+                            if chip.wire.watcher {
+                                if packet > 128 {
+                                    packet /= 2;
+                                    packets.push(packet);
+                                } else if baud > 115200 {
+                                    baud = if baud > 2000000 { 2000000 } else { 115200 };
+                                    bauds.push(baud);
+                                }
+                            }
+                            drop(chip);
+                            sleep(Duration::from_millis(200));
+                            chip = Chip::connect(port, &p, baud, plan.block_bytes, Some(identity))
+                                .context("readback reconnect")?;
+                            connection_retries += chip.connection_retries;
+                        }
+                    }
+                }
+                read_bytes += bytes.len();
+                crate::monitor::stage("readback", read_bytes)?;
+            }
+        }
+    }
+    let readback_ms = if readback { milliseconds(at) } else { 0. };
+    let at = Instant::now();
+    crate::diagnostics::stage("reset", "Reset the device");
+    crate::monitor::stage("reset", 0)?;
+    chip.wire.reset()?;
+    crate::monitor::stage("done", 0)?;
+    Ok(Outcome {
+        status: "verified",
+        operation: if mode == Operation::Flash {
+            "flash"
+        } else {
+            "verify"
+        },
+        sha256: plan.sha256.clone(),
+        baud: plan.baud,
+        capacity_bytes: capacity,
+        effective_block_bytes: block,
+        covered_bytes: programmed + erased_only,
+        erased_only_bytes: erased_only,
+        programmed_bytes: programmed,
+        compressed_bytes: compressed,
+        readback_bytes: read_bytes,
+        write_retries: frame_retries + range_replays,
+        connection_retries,
+        frame_retries,
+        range_replays,
+        readback_retries: read_retries,
+        readback_bauds: bauds,
+        readback_block_bytes: packets,
+        digests,
+        prepare_ms,
+        connect_ms,
+        write_ms,
+        verify_ms,
+        readback_ms,
+        reset_ms: milliseconds(at),
+        elapsed_ms: milliseconds(start),
+    })
+}
+
+fn erase_eligible(offset: usize, data: &[u8]) -> bool {
+    offset.is_multiple_of(4096)
+        && !data.is_empty()
+        && data.len().is_multiple_of(4096)
+        && data.iter().all(|b| *b == 255)
+}
+#[cfg(test)]
+mod erased_sectors {
+    use super::*;
+    #[test]
+    fn require_complete_aligned_erased_bytes() {
+        let mut b = vec![255; 4096];
+        assert!(erase_eligible(4096, &b));
+        assert!(!erase_eligible(1, &b));
+        assert!(!erase_eligible(0, &b[..4095]));
+        b[4095] = 254;
+        assert!(!erase_eligible(0, &b));
+    }
+}

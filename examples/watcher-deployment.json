@@ -1,0 +1,21 @@
+{
+  "deployment": {
+    "blocks": [
+      {
+        "type": "flash-firmware",
+        "config": {
+          "device_id": "113991315",
+          "device_type": "37",
+          "flash_mode": "bin",
+          "firmware_name": "watcher-offline-assistant-merged.bin",
+          "firmware_size": "12482033",
+          "firmware_sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+          "flash_address": "0x0",
+          "flash_baud_rate": 3000000,
+          "write_policy": "full_image",
+          "full_flash": false
+        }
+      }
+    ]
+  }
+}

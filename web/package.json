@@ -1,0 +1,32 @@
+{
+  "name": "@seeed-studio/codecraft-flash",
+  "version": "0.1.0-rc.8",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node ../scripts/build-wasm.mjs",
+    "test": "node --test tests/*.mjs"
+  },
+  "dependencies": {
+    "@types/w3c-web-serial": "1.0.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "typescript": "5.8.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Seeed-Studio/codecraft-flash.git",
+    "directory": "web"
+  },
+  "description": "ESP32-S3 firmware flashing and verification over Web Serial using the CodeCraft Rust core"
+}

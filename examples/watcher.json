@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "target": "esp-idf/sensecap-watcher",
+  "format": "esp32s3-factory-bin",
+  "address": 0,
+  "sizeBytes": 12482033,
+  "sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+  "baud": 3000000,
+  "writePolicy": "full-image",
+  "erasePolicy": "touched-sectors"
+}

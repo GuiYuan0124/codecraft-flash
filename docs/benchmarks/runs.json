@@ -1,0 +1,205 @@
+{
+  "date": "2026-12-01",
+  "host": "macOS 26.5.2 arm64",
+  "pcbRevisions": "unknown",
+  "metric": "process wall seconds, full compressed write, device MD5 and reset; no differential write or byte readback",
+  "tools": {
+    "codecraft": "rc.8 Go CLI running the Rust core",
+    "esptool": "5.7.0, stock Python CLI"
+  },
+  "l2": {
+    "target": "esp-idf/wio-tracker-l2",
+    "baud": 115200,
+    "sizeBytes": 813792,
+    "sha256": "c917c7752c231c8d7b6504b2fa0f8023dea97688679499272fee45edefd30f7a",
+    "runs": [
+      {
+        "tool": "esptool",
+        "round": 1,
+        "wallSeconds": 6.907,
+        "verified": true,
+        "exitCode": 0,
+        "programmedBytes": 813792,
+        "deviceHashVerified": true
+      },
+      {
+        "tool": "codecraft",
+        "round": 1,
+        "wallSeconds": 6.7033,
+        "verified": true,
+        "exitCode": 0,
+        "programmedBytes": 813792,
+        "deviceMd5": "8ce494c73c6202aaece277c47343bd27",
+        "writeBlockBytes": 16384
+      },
+      {
+        "tool": "codecraft",
+        "round": 2,
+        "wallSeconds": 6.7209,
+        "verified": true,
+        "exitCode": 0,
+        "programmedBytes": 813792,
+        "deviceMd5": "8ce494c73c6202aaece277c47343bd27",
+        "writeBlockBytes": 16384
+      },
+      {
+        "tool": "esptool",
+        "round": 2,
+        "wallSeconds": 6.8555,
+        "verified": true,
+        "exitCode": 0,
+        "programmedBytes": 813792,
+        "deviceHashVerified": true
+      },
+      {
+        "tool": "esptool",
+        "round": 3,
+        "wallSeconds": 7.1277,
+        "verified": true,
+        "exitCode": 0,
+        "programmedBytes": 813792,
+        "deviceHashVerified": true
+      },
+      {
+        "tool": "codecraft",
+        "round": 3,
+        "wallSeconds": 6.785,
+        "verified": true,
+        "exitCode": 0,
+        "programmedBytes": 813792,
+        "deviceMd5": "8ce494c73c6202aaece277c47343bd27",
+        "writeBlockBytes": 16384
+      }
+    ]
+  },
+  "watcher": {
+    "target": "esp-idf/sensecap-watcher",
+    "baud": 3000000,
+    "sizeBytes": 12482033,
+    "sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+    "runs": [
+      {
+        "tool": "esptool",
+        "round": 1,
+        "wallSeconds": 1.1466,
+        "verified": false,
+        "exitCode": 2,
+        "failureStage": "ram-stub-upload",
+        "romError": "0107",
+        "programmedBytes": 0
+      },
+      {
+        "tool": "codecraft",
+        "round": 1,
+        "wallSeconds": 79.0937,
+        "verified": true,
+        "exitCode": 0,
+        "programmedBytes": 12482033,
+        "deviceMd5": "dc175cbee1c5089a5218703f02868684",
+        "writeBlockBytes": 16384
+      }
+    ],
+    "earlierNativeRustBlockSizeExperiment": [
+      {
+        "effectiveBlockBytes": 4096,
+        "programmedBytes": 12482033,
+        "compressedBytes": 6439796,
+        "sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+        "digests": [
+          {
+            "length": 12482033,
+            "md5": "dc175cbee1c5089a5218703f02868684",
+            "offset": 0
+          }
+        ],
+        "writeRetries": 0,
+        "wallSeconds": 91.15
+      },
+      {
+        "effectiveBlockBytes": 4096,
+        "programmedBytes": 12482033,
+        "compressedBytes": 6439796,
+        "sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+        "digests": [
+          {
+            "length": 12482033,
+            "md5": "dc175cbee1c5089a5218703f02868684",
+            "offset": 0
+          }
+        ],
+        "writeRetries": 0,
+        "wallSeconds": 91.55
+      },
+      {
+        "effectiveBlockBytes": 4096,
+        "programmedBytes": 12482033,
+        "compressedBytes": 6439796,
+        "sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+        "digests": [
+          {
+            "length": 12482033,
+            "md5": "dc175cbee1c5089a5218703f02868684",
+            "offset": 0
+          }
+        ],
+        "writeRetries": 0,
+        "wallSeconds": 91.39
+      },
+      {
+        "effectiveBlockBytes": 16384,
+        "programmedBytes": 12482033,
+        "compressedBytes": 6439796,
+        "sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+        "digests": [
+          {
+            "length": 12482033,
+            "md5": "dc175cbee1c5089a5218703f02868684",
+            "offset": 0
+          }
+        ],
+        "writeRetries": 0,
+        "wallSeconds": 81.99
+      },
+      {
+        "effectiveBlockBytes": 16384,
+        "programmedBytes": 12482033,
+        "compressedBytes": 6439796,
+        "sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+        "digests": [
+          {
+            "length": 12482033,
+            "md5": "dc175cbee1c5089a5218703f02868684",
+            "offset": 0
+          }
+        ],
+        "writeRetries": 0,
+        "wallSeconds": 81.53
+      },
+      {
+        "effectiveBlockBytes": 16384,
+        "programmedBytes": 12482033,
+        "compressedBytes": 6439796,
+        "sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+        "digests": [
+          {
+            "length": 12482033,
+            "md5": "dc175cbee1c5089a5218703f02868684",
+            "offset": 0
+          }
+        ],
+        "writeRetries": 0,
+        "wallSeconds": 81.37
+      }
+    ],
+    "calculatedDataFrameCounts": {
+      "compressedBytes": 6439796,
+      "intervals": 48,
+      "frames4096": 1606,
+      "frames16384": 427
+    }
+  },
+  "earlierL2SinglePairSeconds": {
+    "esptool": 7.068210916011594,
+    "nativeRust4KiB": 7.145925666991388
+  }
+}

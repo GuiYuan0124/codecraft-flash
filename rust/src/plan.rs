@@ -1,0 +1,408 @@
+//! Factory deployment planning. All addresses are byte offsets into the original BIN.
+use anyhow::{bail, ensure, Context, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::HashSet;
+
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Profile {
+    pub id: String,
+    pub format: String,
+    pub layout_bytes: usize,
+    pub physical_bytes: Option<usize>,
+    pub bauds: Vec<u32>,
+    pub variants: Vec<String>,
+    pub transport: String,
+    pub usb: Option<Usb>,
+    pub skus: Vec<String>,
+    pub default_baud: u32,
+}
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Usb {
+    pub usb_vendor_id: u16,
+    pub usb_product_id: u16,
+}
+pub(crate) fn profiles() -> Result<Vec<Profile>> {
+    Ok(serde_json::from_str(include_str!("../../go/targets.json"))?)
+}
+pub(crate) fn profile(id: &str) -> Result<Profile> {
+    profiles()?
+        .into_iter()
+        .find(|p| p.id == id)
+        .context("unknown board target")
+}
+#[derive(Clone, Deserialize, Serialize, Debug)]
+#[serde(deny_unknown_fields)]
+struct Region {
+    offset: usize,
+    length: usize,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Manifest {
+    version: u32,
+    target: String,
+    format: String,
+    address: usize,
+    size_bytes: usize,
+    sha256: String,
+    baud: u32,
+    write_policy: String,
+    erase_policy: String,
+    variant: Option<String>,
+    ranges: Option<Vec<Region>>,
+    range_bytes: Option<usize>,
+    block_bytes: Option<usize>,
+    max_retries: Option<usize>,
+    #[serde(rename = "post_flash_config")]
+    config: Option<Provision>,
+    #[serde(rename = "precheck_fields")]
+    fields: Option<Vec<Field>>,
+}
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Provision {
+    pub(crate) protocol: String,
+    pub(crate) app_id: String,
+    pub(crate) schema_version: u16,
+    pub(crate) baud_rate: u32,
+}
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Field {
+    pub(crate) key: String,
+    pub(crate) name: String,
+    #[serde(rename = "type")]
+    pub(crate) kind: String,
+    #[serde(default)]
+    pub(crate) secret: bool,
+    #[serde(rename = "required")]
+    pub(crate) required: Option<bool>,
+    pub(crate) default: Option<Value>,
+}
+/// Planned sector interval. The final erase may extend past the final image byte.
+#[derive(Clone, Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Range {
+    pub offset: usize,
+    pub length: usize,
+    pub erase_end: usize,
+}
+/// Validated deployment settings. Build from deployment JSON with [parse].
+#[derive(Clone, Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Plan {
+    #[serde(skip)]
+    pub(crate) config: Option<Provision>,
+    #[serde(skip)]
+    pub(crate) fields: Vec<Field>,
+    pub(crate) target: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    variant: Option<String>,
+    address: usize,
+    pub(crate) size_bytes: usize,
+    pub(crate) sha256: String,
+    pub(crate) baud: u32,
+    write_policy: String,
+    write_bytes: usize,
+    pub(crate) range_bytes: usize,
+    pub(crate) block_bytes: usize,
+    #[serde(skip)]
+    pub(crate) native_read_block: Option<usize>,
+    pub(crate) max_retries: usize,
+    pub(crate) ranges: Vec<Range>,
+}
+impl Plan {
+    /// Total bytes covered by the selected intervals.
+    pub fn write_bytes(&self) -> usize {
+        self.write_bytes
+    }
+    /// Select a native write packet size after the shared manifest has been validated.
+    /// The ESP32-S3 stub permits 16 KiB DATA blocks. The USB-OTG transport
+    /// applies its own 2 KiB ceiling during chip qualification.
+    pub fn with_native_write_block(mut self, bytes: usize) -> Result<Self> {
+        ensure!(
+            matches!(bytes, 1024 | 2048 | 4096 | 8192 | 16384),
+            "unsupported native write block"
+        );
+        self.block_bytes = bytes;
+        Ok(self)
+    }
+
+    /// Select the initial device-to-host packet size for a verified byte readback.
+    /// The pinned stub caps each READ_FLASH packet at 4096 bytes.
+    pub fn with_native_read_block(mut self, bytes: usize) -> Result<Self> {
+        ensure!(
+            matches!(bytes, 128 | 256 | 512 | 1024 | 2048 | 4096),
+            "unsupported native read block"
+        );
+        self.native_read_block = Some(bytes);
+        Ok(self)
+    }
+
+    /// Board target ID bound to this deployment.
+    pub fn target(&self) -> &str {
+        &self.target
+    }
+}
+fn check_fields(m: &Manifest) -> Result<()> {
+    if m.config.is_none() && m.fields.is_none() {
+        return Ok(());
+    }
+    let c = m
+        .config
+        .as_ref()
+        .context("missing provisioning declaration")?;
+    ensure!(
+        c.protocol == "serial-json-v1"
+            && (1..=96).contains(&c.app_id.len())
+            && c.app_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
+            && c.schema_version > 0
+            && (9600..=921600).contains(&c.baud_rate),
+        "invalid provisioning declaration"
+    );
+    let fields = m.fields.as_ref().context("missing fields")?;
+    ensure!((1..=64).contains(&fields.len()), "invalid field count");
+    let mut seen = HashSet::from(["prototype", "constructor"]);
+    for f in fields {
+        ensure!(
+            f.key.len() <= 64
+                && f.key
+                    .as_bytes()
+                    .first()
+                    .is_some_and(u8::is_ascii_alphabetic)
+                && f.key
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                && seen.insert(&f.key)
+                && !f.name.trim().is_empty()
+                && matches!(f.kind.as_str(), "integer" | "string"),
+            "invalid configuration field"
+        );
+        if let Some(v) = &f.default {
+            ensure!(
+                !f.secret
+                    && ((f.kind == "string" && v.is_string())
+                        || (f.kind == "integer"
+                            && v.as_i64()
+                                .is_some_and(|n| n.unsigned_abs() <= 9007199254740991))),
+                "invalid field default"
+            );
+        }
+    }
+    Ok(())
+}
+fn normalize(v: &mut Value) -> Result<()> {
+    match v {
+        Value::Null => bail!("null manifest field"),
+        Value::Object(m) => {
+            for x in m.values_mut() {
+                normalize(x)?
+            }
+        }
+        Value::Array(a) => {
+            for x in a {
+                normalize(x)?
+            }
+        }
+        Value::Number(n) if n.is_f64() => {
+            let x = n.as_f64().context("invalid number")?;
+            if x.fract() == 0. && x.abs() <= 9007199254740991. {
+                *v = json!(x as i64);
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+fn deployment(doc: Value) -> Result<Value> {
+    if doc.get("version").is_some() && doc.get("target").is_some() {
+        return Ok(doc);
+    }
+    if doc["kind"] == "firmware-release" {
+        let p = profile(doc["target"].as_str().context("target")?)?;
+        let l = &doc["layout"];
+        let img = &doc["image"];
+        ensure!(
+            matches!(doc["schema_version"].as_u64(), Some(1 | 2))
+                && doc["format"] == "bin"
+                && doc["purpose"] == "factory"
+                && l["chip"] == "esp32s3"
+                && l["format"] == "bin"
+                && l["purpose"] == "factory"
+                && l["address_space"] == "flash"
+                && l["base_address"] == 0
+                && l["flash_capacity"] == p.layout_bytes
+                && l["write_range"]["start"] == 0
+                && l["write_range"]["end"] == img["size"],
+            "invalid release layout"
+        );
+        let mut m = json!({"version":1,"target":p.id,"format":p.format,"address":0,"sizeBytes":img["size"],"sha256":img["sha256"],"baud":p.default_baud,"writePolicy":"full-image","erasePolicy":"touched-sectors"});
+        if !doc["variant"].is_null() {
+            m["variant"] = doc["variant"].clone();
+        }
+        return Ok(m);
+    }
+    let block = if doc["type"] == "flash-firmware" {
+        &doc
+    } else {
+        let mut matches = doc["deployment"]["blocks"]
+            .as_array()
+            .context("expected deployment blocks")?
+            .iter()
+            .filter(|v| v["type"] == "flash-firmware");
+        let one = matches.next().context("missing firmware block")?;
+        ensure!(matches.next().is_none(), "multiple firmware blocks");
+        one
+    };
+    let c = &block["config"];
+    ensure!(
+        c["flash_mode"] == "bin"
+            && c["flash_address"] == "0x0"
+            && ["full_flash", "muse_gadget"]
+                .iter()
+                .all(|k| c.get(k).is_none_or(|v| v == false))
+            && c.get("erase_policy").is_none_or(|v| v == "touched_sectors"),
+        "unsupported deployment"
+    );
+    let id = c
+        .get("mcu_target")
+        .map(|v| {
+            v.as_str()
+                .filter(|s| !s.is_empty())
+                .context("invalid target")
+        })
+        .transpose()?;
+    let sku = c
+        .get("device_id")
+        .map(|v| v.as_str().filter(|s| !s.is_empty()).context("invalid SKU"))
+        .transpose()?;
+    let catalog = profiles()?;
+    let by_sku = catalog
+        .iter()
+        .find(|p| p.skus.iter().any(|s| Some(s.as_str()) == sku));
+    let target = id
+        .or_else(|| by_sku.map(|p| p.id.as_str()))
+        .context("missing target")?;
+    let p = profile(target)?;
+    ensure!(
+        by_sku.is_none_or(|other| other.id == p.id)
+            && sku.is_none_or(|s| p.skus.is_empty() || p.skus.iter().any(|x| x == s)),
+        "SKU mismatch"
+    );
+    let size = c["firmware_size"].as_str().context("missing size")?;
+    let n = size.parse::<usize>()?;
+    ensure!(n.to_string() == size, "invalid size");
+    let policy = match c["write_policy"].as_str() {
+        Some("full_image") => "full-image",
+        Some("selected_ranges") => "selected-ranges",
+        _ => bail!("invalid write policy"),
+    };
+    let mut m = json!({"version":1,"target":target,"format":p.format,"address":0,"sizeBytes":n,"sha256":c["firmware_sha256"],"baud":c["flash_baud_rate"],"writePolicy":policy,"erasePolicy":"touched-sectors"});
+    for (a, b) in [
+        ("mcu_variant", "variant"),
+        ("flash_ranges", "ranges"),
+        ("flash_range_bytes", "rangeBytes"),
+        ("flash_block_bytes", "blockBytes"),
+        ("flash_max_retries", "maxRetries"),
+        ("post_flash_config", "post_flash_config"),
+        ("precheck_fields", "precheck_fields"),
+    ] {
+        if let Some(v) = c.get(a) {
+            m[b] = v.clone();
+        }
+    }
+    Ok(m)
+}
+/// Parse a canonical manifest, Hub block or factory release. Reject overlaps and layout violations.
+/// ```
+/// assert!(mcu_esptool::plan::parse(b"{}").is_err());
+/// ```
+pub fn parse(bytes: &[u8]) -> Result<Plan> {
+    let mut doc = deployment(serde_json::from_slice(bytes)?)?;
+    normalize(&mut doc)?;
+    let m: Manifest = serde_json::from_value(doc)?;
+    let p = profile(&m.target)?;
+    ensure!(
+        m.version == 1
+            && m.address == 0
+            && m.format == p.format
+            && m.erase_policy == "touched-sectors"
+            && (24..=p.layout_bytes).contains(&m.size_bytes)
+            && p.bauds.contains(&m.baud)
+            && m.sha256.len() == 64
+            && m.sha256
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+        "invalid image manifest"
+    );
+    ensure!(
+        match &m.variant {
+            None => p.variants.is_empty(),
+            Some(v) => p.variants.contains(v),
+        },
+        "invalid board variant"
+    );
+    check_fields(&m)?;
+    let (range_bytes, block_bytes, max_retries) = (
+        m.range_bytes.unwrap_or(262144),
+        m.block_bytes.unwrap_or(4096),
+        m.max_retries.unwrap_or(2),
+    );
+    ensure!(
+        matches!(range_bytes, 65536 | 131072 | 262144 | 524288)
+            && matches!(block_bytes, 1024 | 2048 | 4096)
+            && max_retries <= 3,
+        "unsupported transfer settings"
+    );
+    let regions = match (m.write_policy.as_str(), m.ranges) {
+        ("full-image", None) => vec![Region {
+            offset: 0,
+            length: m.size_bytes,
+        }],
+        ("selected-ranges", Some(rs)) if (1..=256).contains(&rs.len()) => rs,
+        _ => bail!("invalid write ranges"),
+    };
+    let mut prev = 0;
+    let mut ranges = Vec::new();
+    let mut write_bytes = 0;
+    for r in regions {
+        let end = r.offset.checked_add(r.length).context("range overflow")?;
+        ensure!(
+            r.length > 0
+                && r.offset >= prev
+                && r.offset % 4096 == 0
+                && end <= m.size_bytes
+                && (end == m.size_bytes || end % 4096 == 0),
+            "invalid range"
+        );
+        ranges.push(Range {
+            offset: r.offset,
+            length: r.length,
+            erase_end: end.next_multiple_of(4096),
+        });
+        prev = end;
+        write_bytes += r.length;
+    }
+    Ok(Plan {
+        config: m.config,
+        fields: m.fields.unwrap_or_default(),
+        target: m.target,
+        variant: m.variant,
+        address: 0,
+        size_bytes: m.size_bytes,
+        baud: m.baud,
+        sha256: m.sha256,
+        write_policy: m.write_policy,
+        range_bytes,
+        block_bytes,
+        native_read_block: None,
+        max_retries,
+        ranges,
+        write_bytes,
+    })
+}

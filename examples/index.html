@@ -1,0 +1,24 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MCU 烧录台</title><style>
+*{box-sizing:border-box}body{margin:0;color:#192c26;background:#f4f6f2;font:15px/1.55 "Instrument Sans","PingFang SC",system-ui,sans-serif}header{border-bottom:1px solid #c6d0c8;padding:20px 5%;background:#e6ece3}h1{font-size:28px;margin:0;letter-spacing:-.04em}main{max-width:1100px;margin:24px auto;padding:0 18px}fieldset{border:0;margin:0;padding:0}section,aside{background:#fff;border:1px solid #c6d0c8;border-radius:9px;padding:20px}section+section{margin-top:14px}.grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(265px,.9fr);gap:18px;align-items:start}h2{margin:0 0 12px;font-size:17px}label{display:block;margin:8px 0}textarea,input,select,button{font:inherit}input:not([type=checkbox]),select,textarea{width:100%;padding:8px;border:1px solid #adbbb2;border-radius:5px;background:#fcfdfb}textarea,pre,output{font:13px/1.6 "IBM Plex Mono",monospace;overflow-wrap:anywhere;white-space:pre-wrap}textarea{resize:vertical}button{border:1px solid #aab7ad;border-radius:5px;cursor:pointer;padding:7px 12px;background:#f4f7f2;color:#183e32}button:disabled{opacity:.45;cursor:default}.primary{width:100%;background:#1d5340;color:white;font-weight:600;padding:10px;margin:10px 0}summary{cursor:pointer;font-weight:600}.opts{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}progress{width:100%;accent-color:#1d674e}#status{min-height:28px;max-height:300px;overflow:auto}[hidden]{display:none!important}@media(max-width:740px){.grid{grid-template-columns:1fr}}
+#logLines{max-height:18rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}#logPanel{margin-top:1rem}</style></head><body><header><h1>MCU 烧录台</h1></header><main><fieldset id="inputs"><div class="grid"><div><section><h2>部署参数</h2>
+<label>粘贴完整部署 JSON<textarea id="manifest" rows="10" spellcheck="false" placeholder='{"deployment":{"blocks":[…]}}'></textarea></label>
+<button id="example">载入离线助手示例</button> <button id="export" disabled>导出有效烧录清单</button>
+<label>固件 BIN<input type="file" id="image" accept=".bin"></label>
+<details id="localManifest"><summary>从本地 BIN 生成部署参数</summary>
+<label>目标板<select id="targetTemplate"><option value="">选择目标板</option></select></label>
+<label id="variantLabel" hidden>硬件变体<select id="variantTemplate"></select></label>
+<button id="generate">用所选板型和 BIN 填入清单</button></details></section>
+<section id="configBox" hidden><h2>应用配置</h2><label>导入本地配置文件<input type="file" id="configFile" accept=".json,application/json"></label><div id="fields"></div>
+<button id="exportValues">下载修改后的配置（含输入值）</button><label><input id="apply" type="checkbox"> 烧录后写入设备配置</label><label><input id="verifyConfig" type="checkbox"> 重启后读回并核对参数</label><button id="configOnly">仅写配置</button></section>
+<section id="advancedBox"><details id="advanced"><summary>高级模式</summary><div class="opts">
+<label>写入模式<select id="policy"><option value="full-image">完整镜像</option><option value="selected-ranges">指定区间</option></select></label>
+<label>烧录波特率<select id="baud"><option>3000000</option><option>2000000</option></select></label>
+<label>独立压缩区间（B）<select id="rangeBytes"><option>65536</option><option>131072</option><option selected>262144</option><option>524288</option></select></label>
+<label>协议块（B）<select id="blockBytes"><option>1024</option><option>2048</option><option selected>4096</option></select></label>
+<label>Rust 写入块覆盖<select id="nativeBlock"><option value="">使用清单</option><option value="8192">8 KiB</option><option value="16384">16 KiB</option></select></label><label>每区间最大重试次数<input type="number" id="maxRetries" min="0" max="3" value="2"></label></div>
+<label><input id="readback" type="checkbox"> 逐字节读回校验</label>
+<label id="rangesLabel" hidden>写入区间（每行填写起始地址和字节数）<textarea id="ranges" rows="3" spellcheck="false" placeholder="0x410000 0x40000"></textarea></label>
+<small>ESP32-S3 工厂 BIN 基址为 0x0。局部写入使用相同文件偏移，内部区间按 4 KiB 扇区对齐。</small></details></section></div>
+<aside><h2>写入计划</h2><output id="plan">等待部署 JSON。</output><label id="portLabel">串口<select id="portMode"><option value="known">复用唯一已授权的匹配串口</option><option value="choose">手动选择串口</option></select></label><button class="primary" id="flash" disabled>全量烧录</button>
+<button id="verify" disabled>只读校验已烧固件</button>
+<div id="flashProgress" hidden><label id="progressLabel" for="progress">烧录进度</label><progress id="progress" value="0" max="100"></progress></div><pre id="status" role="status"></pre></aside></div></fieldset><section id="logPanel" hidden><h2>烧录日志</h2><pre id="logLines" role="log"></pre><button type="button" id="copyLog">复制日志</button> <button type="button" id="saveLog">导出 JSONL</button><span id="logFeedback" role="status"></span></section></main><script type="module" src="./app.js"></script></body></html>

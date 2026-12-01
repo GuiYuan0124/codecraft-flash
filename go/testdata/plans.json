@@ -1,0 +1,167 @@
+{
+  "base": {
+    "version": 1,
+    "target": "esp-idf/sensecap-watcher",
+    "format": "esp32s3-factory-bin",
+    "address": 0,
+    "sizeBytes": 12482033,
+    "sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+    "baud": 3000000,
+    "writePolicy": "full-image",
+    "erasePolicy": "touched-sectors"
+  },
+  "cases": [
+    {
+      "name": "full",
+      "patch": {},
+      "ok": true,
+      "bytes": 12482033
+    },
+    {
+      "name": "selected",
+      "patch": {
+        "writePolicy": "selected-ranges",
+        "ranges": [
+          {
+            "offset": 4259840,
+            "length": 262144
+          }
+        ],
+        "baud": 2000000,
+        "blockBytes": 2048,
+        "rangeBytes": 131072,
+        "maxRetries": 0
+      },
+      "ok": true,
+      "bytes": 262144
+    },
+    {
+      "name": "last sector",
+      "patch": {
+        "writePolicy": "selected-ranges",
+        "ranges": [
+          {
+            "offset": 12480512,
+            "length": 1521
+          }
+        ]
+      },
+      "ok": true,
+      "bytes": 1521
+    },
+    {
+      "name": "foreign target",
+      "patch": {
+        "target": "esp-idf/xiao"
+      },
+      "ok": false
+    },
+    {
+      "name": "full with ranges",
+      "patch": {
+        "ranges": []
+      },
+      "ok": false
+    },
+    {
+      "name": "empty partial",
+      "patch": {
+        "writePolicy": "selected-ranges",
+        "ranges": []
+      },
+      "ok": false
+    },
+    {
+      "name": "unbounded sector erase",
+      "patch": {
+        "writePolicy": "selected-ranges",
+        "ranges": [
+          {
+            "offset": 4096,
+            "length": 1
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "name": "overlap",
+      "patch": {
+        "writePolicy": "selected-ranges",
+        "ranges": [
+          {
+            "offset": 0,
+            "length": 8192
+          },
+          {
+            "offset": 4096,
+            "length": 4096
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "name": "overflow",
+      "patch": {
+        "sizeBytes": 33554433
+      },
+      "ok": false
+    },
+    {
+      "name": "unknown top key",
+      "patch": {
+        "full_flash": true
+      },
+      "ok": false
+    },
+    {
+      "name": "whole chip erase",
+      "patch": {
+        "erasePolicy": "chip"
+      },
+      "ok": false
+    },
+    {
+      "name": "address null",
+      "patch": {
+        "address": null
+      },
+      "ok": false
+    },
+    {
+      "name": "unsupported speed",
+      "patch": {
+        "baud": 6000000
+      },
+      "ok": false
+    },
+    {
+      "name": "literal zero retries",
+      "patch": {
+        "maxRetries": 0
+      },
+      "ok": true,
+      "bytes": 12482033
+    },
+    {
+      "name": "missing offset",
+      "patch": {
+        "writePolicy": "selected-ranges",
+        "ranges": [
+          {
+            "length": 4096
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "name": "bad block size",
+      "patch": {
+        "blockBytes": 768
+      },
+      "ok": false
+    }
+  ]
+}

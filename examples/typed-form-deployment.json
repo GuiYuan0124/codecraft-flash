@@ -1,0 +1,56 @@
+{
+  "deployment": {
+    "blocks": [
+      {
+        "type": "flash-firmware",
+        "config": {
+          "device_id": "113991315",
+          "device_type": "37",
+          "flash_mode": "bin",
+          "firmware_name": "watcher-offline-assistant-merged.bin",
+          "firmware_size": "12482033",
+          "firmware_sha256": "14db16dfc853280aadcb3a5a84037712376605b86d0cd24390cd95d711811b50",
+          "flash_address": "0x0",
+          "flash_baud_rate": 3000000,
+          "write_policy": "full_image",
+          "full_flash": false,
+          "post_flash_config": {
+            "protocol": "serial-json-v1",
+            "app_id": "watcher-sdk-test",
+            "schema_version": 1,
+            "baud_rate": 115200
+          },
+          "precheck_fields": [
+            {
+              "key": "api_token",
+              "name": "Token",
+              "type": "string",
+              "secret": true,
+              "required": true
+            },
+            {
+              "key": "wifi_ssid",
+              "name": "Wi-Fi 名称",
+              "type": "string",
+              "required": true
+            },
+            {
+              "key": "wifi_password",
+              "name": "Wi-Fi 密码",
+              "type": "string",
+              "secret": true,
+              "required": true
+            },
+            {
+              "key": "report_interval_s",
+              "name": "上报间隔（秒）",
+              "type": "integer",
+              "default": 60,
+              "required": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
