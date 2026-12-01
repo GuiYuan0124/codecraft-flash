@@ -1,2 +1,6 @@
 tests/fixtures/config-app/LICENSE-cJSON -whitespace
 tests/fixtures/config-app/cJSON.h -whitespace
+
+go/assets/THIRD-PARTY-LICENSES.txt -whitespace
+go/assets/RUST-LIBRARY-COPYRIGHT.html -whitespace
+go/prebuilt/*/*.a binary

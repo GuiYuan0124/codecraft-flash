@@ -9,5 +9,7 @@ copyFileSync(path.join(root,'rust/bindings/target/wasm32-wasip1/release/mcu_flas
 rmSync(path.join(dist,'wasm_exec.js'),{force:true});
 mkdirSync(path.join(dist,'licenses'),{recursive:true});
 rmSync(path.join(dist,'licenses/Go-LICENSE'),{force:true});
-for(const name of ['PROVENANCE.md','LICENSE-stub-MIT','LICENSE-stub-APACHE'])
+for(const name of ['PROVENANCE.md','LICENSE-stub-MIT','LICENSE-stub-APACHE','THIRD-PARTY-LICENSES.txt','RUST-LIBRARY-COPYRIGHT.html'])
     copyFileSync(path.join(root,'go/assets',name),path.join(dist,'licenses',name));
+
+copyFileSync(path.join(root,'LICENSE'),path.join(dist,'licenses','LICENSE-CodeCraft'));

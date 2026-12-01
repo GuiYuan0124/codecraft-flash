@@ -3,10 +3,14 @@
 package flash
 
 /*
-#cgo darwin,arm64 LDFLAGS: -L${SRCDIR}/lib/darwin_arm64
-#cgo darwin,amd64 LDFLAGS: -L${SRCDIR}/lib/darwin_amd64
-#cgo linux,amd64 LDFLAGS: -L${SRCDIR}/lib/linux_amd64
-#cgo linux,arm64 LDFLAGS: -L${SRCDIR}/lib/linux_arm64
+#cgo darwin,arm64,!codecraft_local_core LDFLAGS: -L${SRCDIR}/prebuilt/darwin_arm64
+#cgo darwin,arm64,codecraft_local_core LDFLAGS: -L${SRCDIR}/lib/darwin_arm64
+#cgo darwin,amd64,!codecraft_local_core LDFLAGS: -L${SRCDIR}/prebuilt/darwin_amd64
+#cgo darwin,amd64,codecraft_local_core LDFLAGS: -L${SRCDIR}/lib/darwin_amd64
+#cgo linux,amd64,!codecraft_local_core LDFLAGS: -L${SRCDIR}/prebuilt/linux_amd64
+#cgo linux,amd64,codecraft_local_core LDFLAGS: -L${SRCDIR}/lib/linux_amd64
+#cgo linux,arm64,!codecraft_local_core LDFLAGS: -L${SRCDIR}/prebuilt/linux_arm64
+#cgo linux,arm64,codecraft_local_core LDFLAGS: -L${SRCDIR}/lib/linux_arm64
 #cgo darwin LDFLAGS: -lmcu_flash_core -framework IOKit -framework CoreFoundation -liconv
 #cgo linux LDFLAGS: -lmcu_flash_core -ludev -ldl -lpthread -lm
 #include <stdint.h>

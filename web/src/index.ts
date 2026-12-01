@@ -1,3 +1,4 @@
+/// <reference types="w3c-web-serial" preserve="true" />
 export * from './plan.js';
 export * from './esp-rom.js';
 export * from './config.js';

@@ -49,7 +49,11 @@ export PORT=/dev/cu.YOUR_CONFIRMED_PORT
 
 ## 接入 TypeScript
 
-在应用中用 `npm install /path/to/codecraft-flash/dist/seeed-studio-codecraft-flash-0.1.0-rc.8.tgz` 安装源码构建得到的包。从用户点击事件调用串口选择器。让打包工具提供包中的 `core-worker.js` 和 `core.wasm`；Worker 使用自定义地址时传入 `workerURL`。
+通过 GitHub Release 安装 TypeScript 包。在用户点击事件中调用串口选择器，将 `core-worker.js` 和 `core.wasm` 放在同一目录，可用 `workerURL` 指定 Worker 地址。
+
+```sh
+npm install https://github.com/Seeed-Studio/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
+```
 
 ```ts
 import { flash, parseDeployment, requestPort } from '@seeed-studio/codecraft-flash';
@@ -68,11 +72,11 @@ async function program(deployment: unknown, file: File) {
 
 ## 接入 Go
 
-先构建原生内核。在消费项目的 Go module 中设置本地替换，使 cgo 能链接仓库中生成的静态库。将示例路径替换为你的仓库绝对路径。
+在应用的 Go module 中安装固定版本。macOS 和 Linux 的 arm64、amd64 原生静态库已随模块提供。启用 cgo 并安装 C 编译器。Debian/Ubuntu 还需要 `libudev-dev`。
 
 ```sh
-go mod edit -replace=github.com/Seeed-Studio/codecraft-flash/go=/absolute/path/to/codecraft-flash/go
-go get github.com/Seeed-Studio/codecraft-flash/go
+go get github.com/Seeed-Studio/codecraft-flash/go@v0.1.0
+go install github.com/Seeed-Studio/codecraft-flash/go/cmd/codecraft-flash@v0.1.0
 ```
 
 ```go

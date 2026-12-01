@@ -49,7 +49,11 @@ The first command rewrites the image and compares every selected byte before boo
 
 ## Integrate TypeScript
 
-Install the tarball produced by the build into your application with `npm install /path/to/codecraft-flash/dist/seeed-studio-codecraft-flash-0.1.0-rc.8.tgz`. Call the port picker from a user click. Configure the bundler to serve the package's `core-worker.js` and `core.wasm`; pass `workerURL` when the worker lives at an explicit URL.
+Install the TypeScript package from the GitHub Release. Call the port picker from a user click. Serve `core-worker.js` and `core.wasm` together and pass `workerURL` if the worker is served from a custom URL.
+
+```sh
+npm install https://github.com/Seeed-Studio/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
+```
 
 ```ts
 import { flash, parseDeployment, requestPort } from '@seeed-studio/codecraft-flash';
@@ -68,11 +72,11 @@ async function program(deployment: unknown, file: File) {
 
 ## Integrate Go
 
-Build the native core first. In the consumer module, use a local replacement so cgo can link the static library generated inside the checkout. Replace the path below with the actual checkout path.
+Install the versioned module in your Go application. It includes native archives for macOS and Linux on arm64 and amd64. Enable cgo and install a C compiler. On Debian or Ubuntu, install `libudev-dev`.
 
 ```sh
-go mod edit -replace=github.com/Seeed-Studio/codecraft-flash/go=/absolute/path/to/codecraft-flash/go
-go get github.com/Seeed-Studio/codecraft-flash/go
+go get github.com/Seeed-Studio/codecraft-flash/go@v0.1.0
+go install github.com/Seeed-Studio/codecraft-flash/go/cmd/codecraft-flash@v0.1.0
 ```
 
 ```go

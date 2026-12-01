@@ -1,20 +1,22 @@
 {
   "name": "@seeed-studio/codecraft-flash",
-  "version": "0.1.0-rc.8",
-  "private": true,
+  "version": "0.1.0",
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./core-worker.js": "./dist/core-worker.js",
+    "./core.wasm": "./dist/core.wasm"
   },
   "files": [
     "dist"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && node ../scripts/build-wasm.mjs",
-    "test": "node --test tests/*.mjs"
+    "test": "node --experimental-wasm-jspi --test tests/*.mjs",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@types/w3c-web-serial": "1.0.8"
@@ -28,5 +30,10 @@
     "url": "git+https://github.com/Seeed-Studio/codecraft-flash.git",
     "directory": "web"
   },
-  "description": "ESP32-S3 firmware flashing and verification over Web Serial using the CodeCraft Rust core"
+  "description": "ESP32-S3 firmware flashing and verification over Web Serial using the CodeCraft Rust core",
+  "license": "Apache-2.0",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  }
 }
