@@ -51,10 +51,10 @@ export PORT=/dev/cu.YOUR_CONFIRMED_PORT
 
 ## 接入 TypeScript
 
-通过 GitHub Release 安装 TypeScript 包。在用户点击事件中调用串口选择器，将 `core-worker.js` 和 `core.wasm` 放在同一目录，可用 `workerURL` 指定 Worker 地址。
+通过 npm 公共仓库安装 TypeScript 包。在用户点击事件中调用串口选择器，将 `core-worker.js` 和 `core.wasm` 放在同一目录，可用 `workerURL` 指定 Worker 地址。
 
 ```sh
-npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.2.0/seeed-studio-codecraft-flash-0.2.0.tgz
+npm install @seeed-studio/codecraft-flash
 ```
 
 ```ts

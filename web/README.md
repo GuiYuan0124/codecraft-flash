@@ -3,7 +3,7 @@
 Flash and verify merged ESP firmware images over Web Serial. The TypeScript SDK runs the shared CodeCraft Rust engine in a WebAssembly worker. It requires a secure context and a browser with Web Serial and WebAssembly JSPI support.
 
 ```sh
-npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.2.0/seeed-studio-codecraft-flash-0.2.0.tgz
+npm install @seeed-studio/codecraft-flash
 ```
 
 ```ts

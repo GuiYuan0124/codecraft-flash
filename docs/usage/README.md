@@ -51,10 +51,10 @@ The first command rewrites the image and compares every selected byte before boo
 
 ## Integrate TypeScript
 
-Install the TypeScript package from the GitHub Release. Call the port picker from a user click. Serve `core-worker.js` and `core.wasm` together and pass `workerURL` if the worker is served from a custom URL.
+Install the TypeScript package from the public npm registry. Call the port picker from a user click. Serve `core-worker.js` and `core.wasm` together and pass `workerURL` if the worker is served from a custom URL.
 
 ```sh
-npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.2.0/seeed-studio-codecraft-flash-0.2.0.tgz
+npm install @seeed-studio/codecraft-flash
 ```
 
 ```ts
