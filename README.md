@@ -32,7 +32,7 @@ The Go SDK includes native cores for macOS and Linux on arm64 and amd64. Native 
 
 ```sh
 go get github.com/Seeed-Solution/codecraft-flash/go@v0.2.0
-npm install @seeed-studio/codecraft-flash
+npm install @sensecraft/codecraft-flash
 ```
 
 ## Quick start
@@ -52,7 +52,7 @@ After confirming the board and its serial port, set `PORT` and run:
 ./dist/codecraft-flash flash --port "$PORT" --progress manifest.json firmware.bin
 ```
 
-The [usage guide](docs/usage/README.md) covers the browser test page, installation of **`@seeed-studio/codecraft-flash`**, the Go SDK, logging, readback and application configuration.
+The [usage guide](docs/usage/README.md) covers the browser test page, installation of **`@sensecraft/codecraft-flash`**, the Go SDK, logging, readback and application configuration.
 
 ## Device coverage
 

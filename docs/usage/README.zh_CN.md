@@ -54,11 +54,11 @@ export PORT=/dev/cu.YOUR_CONFIRMED_PORT
 通过 npm 公共仓库安装 TypeScript 包。在用户点击事件中调用串口选择器，将 `core-worker.js` 和 `core.wasm` 放在同一目录，可用 `workerURL` 指定 Worker 地址。
 
 ```sh
-npm install @seeed-studio/codecraft-flash
+npm install @sensecraft/codecraft-flash
 ```
 
 ```ts
-import { flash, parseDeployment, requestPort } from '@seeed-studio/codecraft-flash';
+import { flash, parseDeployment, requestPort } from '@sensecraft/codecraft-flash';
 
 async function program(deployment: unknown, file: File) {
   const manifest = parseDeployment(deployment);
@@ -136,7 +136,7 @@ if errors.As(err, &failure) && failure.Code == "verify.md5_mismatch" {
 ```
 
 ```ts
-import { flash, FlashError } from '@seeed-studio/codecraft-flash';
+import { flash, FlashError } from '@sensecraft/codecraft-flash';
 
 try {
   await flash(port, manifest, bytes);

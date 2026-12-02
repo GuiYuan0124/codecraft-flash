@@ -16,7 +16,7 @@ try {
   await rm(path.join(destination,'licenses/Go-LICENSE'),{force:true});
   const notices=path.join(destination,'licenses');
   await mkdir(notices,{recursive:true});
-  const sdk=path.join(temp,'node_modules/@seeed-studio/codecraft-flash/dist');
+  const sdk=path.join(temp,'node_modules',name,'dist');
   for(const asset of ['core-worker.js','core.wasm']){
     await cp(path.join(sdk,asset),path.join(destination,asset));
   }

@@ -54,11 +54,11 @@ The first command rewrites the image and compares every selected byte before boo
 Install the TypeScript package from the public npm registry. Call the port picker from a user click. Serve `core-worker.js` and `core.wasm` together and pass `workerURL` if the worker is served from a custom URL.
 
 ```sh
-npm install @seeed-studio/codecraft-flash
+npm install @sensecraft/codecraft-flash
 ```
 
 ```ts
-import { flash, parseDeployment, requestPort } from '@seeed-studio/codecraft-flash';
+import { flash, parseDeployment, requestPort } from '@sensecraft/codecraft-flash';
 
 async function program(deployment: unknown, file: File) {
   const manifest = parseDeployment(deployment);
@@ -136,7 +136,7 @@ if errors.As(err, &failure) && failure.Code == "verify.md5_mismatch" {
 ```
 
 ```ts
-import { flash, FlashError } from '@seeed-studio/codecraft-flash';
+import { flash, FlashError } from '@sensecraft/codecraft-flash';
 
 try {
   await flash(port, manifest, bytes);
