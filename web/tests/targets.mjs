@@ -137,6 +137,29 @@ test('Watcher ROM RAM checksum recovery verifies chip identity before starting a
   assert.equal(switched.writes(),0);
 });
 
+test('Full flash reports acknowledged frames before confirming a write interval', async()=>{
+  const profile=targetProfile('esp-idf/wio-tracker-l2');
+  const bytes=new Uint8Array(256*1024);
+  bytes.set(image);
+  let seed=17;
+  for(let i=image.length;i<bytes.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    bytes[i]=seed>>>24;
+  }
+  const m={...manifest(profile),sizeBytes:bytes.length,sha256:hash('sha256',bytes)};
+  const events=[];
+  const result=await flash(device(profile,16).port,m,bytes,{onProgress:e=>events.push(e)});
+  const writing=events.filter(e=>e.stage==='write');
+  const frames=writing.filter(e=>e.percent>0 && e.completedBytes===0);
+  assert.ok(frames.length>10);
+  assert.ok(frames.every((e,i)=>e.stageBytes===0 && (!i || e.percent>frames[i-1].percent)));
+  assert.equal(writing.at(-1).completedBytes,bytes.length);
+  assert.equal(writing.at(-1).percent,85);
+  assert.deepEqual(events.filter(e=>e.stage==='verify').map(e=>e.percent),[85,99]);
+  assert.deepEqual(events.slice(-2).map(e=>[e.stage,e.percent]),[['reset',99],['done',100]]);
+  assert.equal(result.digests[0].md5,hash('md5',bytes));
+});
+
 test('Selected ranges report confirmed phase bytes and finish only after reset',async()=>{
   const profile=targets.find(p=>p.id.endsWith('wio-tracker-l2'));
   const fake=device(profile,16);

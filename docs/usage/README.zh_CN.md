@@ -49,6 +49,8 @@ export PORT=/dev/cu.YOUR_CONFIRMED_PORT
 
 `onProgress` / `OnProgress` 提供阶段字节数、总量、重试次数和总百分比；成功复位后固件进度到 100%。`onLog` / `OnLog` 按顺序提供时间戳、操作、级别、阶段、事件码和说明，区间重试附带地址和原因。页面支持复制、导出日志。CLI 将 JSON Lines 日志写到 stderr，最终回执写到 stdout。需要逐行解析 stderr 时单独使用 `--log`。
 
+总百分比按阶段估算工作量。写入和可选读回每字节各计 6 个单位，设备 MD5 校验每字节计 1 个单位。区间内按已应答的压缩帧更新估算值，跨过整百分点时上报。字节计数在区间确认完成时更新。重试期间百分比保持单调。全量镜像只返回一次设备 MD5 结果，成功复位后到达 100%。
+
 ## 接入 TypeScript
 
 通过 npm 公共仓库安装 TypeScript 包。在用户点击事件中调用串口选择器，将 `core-worker.js` 和 `core.wasm` 放在同一目录，可用 `workerURL` 指定 Worker 地址。
@@ -74,11 +76,11 @@ async function program(deployment: unknown, file: File) {
 
 ## 接入 Go
 
-安装 `Seeed-Solution` 下的 Go 模块 v0.2.0。macOS 和 Linux 的 arm64、amd64 原生静态库已随模块提供。启用 cgo 并安装 C 编译器。Debian/Ubuntu 还需要 `libudev-dev`。
+安装 `Seeed-Solution` 下的 Go 模块 v0.2.1。macOS 和 Linux 的 arm64、amd64 原生静态库已随模块提供。启用 cgo 并安装 C 编译器。Debian/Ubuntu 还需要 `libudev-dev`。
 
 ```sh
-go get github.com/Seeed-Solution/codecraft-flash/go@v0.2.0
-go install github.com/Seeed-Solution/codecraft-flash/go/cmd/codecraft-flash@v0.2.0
+go get github.com/Seeed-Solution/codecraft-flash/go@v0.2.1
+go install github.com/Seeed-Solution/codecraft-flash/go/cmd/codecraft-flash@v0.2.1
 ```
 
 ```go

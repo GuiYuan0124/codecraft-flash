@@ -35,12 +35,12 @@ type NativeResult struct {
 	ElapsedMs       float64        `json:"elapsedMs"`
 }
 
-// Progress reports confirmed image work. Percent reaches 100 after successful reset.
+// Progress reports confirmed interval bytes and an estimated overall work percentage.
 type Progress struct {
 	Stage          string `json:"stage"`
 	CompletedBytes int    `json:"completedBytes"`
 	StageBytes     int    `json:"stageBytes"` // Confirmed bytes in the active phase.
 	TotalBytes     int    `json:"totalBytes"` // Selected bytes, or zero for an unmetered phase.
-	Percent        int    `json:"percent"`    // Overall work percentage.
+	Percent        int    `json:"percent"`    // Includes acknowledged frames in the active interval. Reaches 100 after reset.
 	Retries        int    `json:"retries"`
 }

@@ -14,7 +14,7 @@ export interface FlashProgress {
     stageBytes: number;
     /** Selected image bytes for a metered phase. Zero for phases without byte counts. */
     totalBytes: number;
-    /** Whole-operation work percentage. Reaches 100 after successful reset. */
+    /** Estimated work percentage including acknowledged frames in the active interval. Reaches 100 after successful reset. */
     percent: number;
     /** Cumulative connection, write and readback retries in this operation. */
     retries: number;

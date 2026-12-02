@@ -49,6 +49,8 @@ The first command rewrites the image and compares every selected byte before boo
 
 `onProgress` / `OnProgress` report stage bytes, totals, retries and an overall percentage. Successful reset brings firmware progress to 100%. `onLog` / `OnLog` emit ordered events with timestamp, operation, severity, stage, code and message. Flash interval retries include their address and cause. The page supports copying or exporting the log. The CLI sends diagnostic JSON Lines to stderr and the final receipt to stdout. Use `--log` alone when parsing stderr as JSON Lines.
 
+The percentage estimates overall work using six units per byte for writing or optional readback and one unit per byte for MD5 verification. Within a write interval, an acknowledged compressed frame can advance the estimate by a whole percentage point. The byte counters advance when the interval finishes. Retries keep the highest percentage reached. A full image produces a single device MD5 result, and a successful reset completes the final percentage point.
+
 ## Integrate TypeScript
 
 Install the TypeScript package from the public npm registry. Call the port picker from a user click. Serve `core-worker.js` and `core.wasm` together and pass `workerURL` if the worker is served from a custom URL.
@@ -74,11 +76,11 @@ async function program(deployment: unknown, file: File) {
 
 ## Integrate Go
 
-Install v0.2.0 from the `Seeed-Solution` module. It includes native archives for macOS and Linux on arm64 and amd64. Enable cgo and install a C compiler. On Debian or Ubuntu, install `libudev-dev`.
+Install v0.2.1 from the `Seeed-Solution` module. It includes native archives for macOS and Linux on arm64 and amd64. Enable cgo and install a C compiler. On Debian or Ubuntu, install `libudev-dev`.
 
 ```sh
-go get github.com/Seeed-Solution/codecraft-flash/go@v0.2.0
-go install github.com/Seeed-Solution/codecraft-flash/go/cmd/codecraft-flash@v0.2.0
+go get github.com/Seeed-Solution/codecraft-flash/go@v0.2.1
+go install github.com/Seeed-Solution/codecraft-flash/go/cmd/codecraft-flash@v0.2.1
 ```
 
 ```go

@@ -193,7 +193,9 @@ function showProgress(event) {
     ? ' · ' + event.stageBytes.toLocaleString() + ' / ' + event.totalBytes.toLocaleString() + ' B'
     : '';
   const retries = event.retries ? ' · 已重试 ' + event.retries + ' 次' : '';
-  $('progressLabel').textContent = stageLabels[event.stage] + ' ' + event.percent + '%' + count + retries;
+  const waitingForDigest = event.stage === 'verify' && event.stageBytes < event.totalBytes;
+  const label = waitingForDigest ? '等待设备返回 MD5' : stageLabels[event.stage];
+  $('progressLabel').textContent = label + ' ' + event.percent + '%' + count + retries;
 }
 async function run(configOnly=false,verifyOnly=false){
   let result;

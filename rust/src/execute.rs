@@ -119,6 +119,7 @@ pub(crate) fn write_chunk(
                 Err(e) => return Err(e),
             }
         }
+        crate::monitor::write_frame(i * block + data.len(), c.compressed.len(), c.len)?;
     }
     s.ack(0x12, &words(&[1]), 0)
 }
