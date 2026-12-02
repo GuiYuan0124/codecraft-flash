@@ -7,7 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	flash "github.com/Seeed-Studio/codecraft-flash/go"
+	flash "github.com/Seeed-Solution/codecraft-flash/go"
 	"syscall/js"
 	"time"
 )

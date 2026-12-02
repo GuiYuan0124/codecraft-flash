@@ -7,7 +7,7 @@
 从新检出的仓库根目录运行以下命令。原生端已在 macOS arm64、Go 1.24、Rust 1.89 和 C 链接器环境中验证。Web 构建使用 Node 24 和 npm。浏览器需要支持 Web Serial 和 WebAssembly JSPI，真机验收使用 macOS 上的 Chrome 158。
 
 ```sh
-git clone https://github.com/Seeed-Studio/codecraft-flash.git
+git clone https://github.com/Seeed-Solution/codecraft-flash.git
 cd codecraft-flash
 bash scripts/build-native.sh
 ./dist/codecraft-flash targets
@@ -52,7 +52,7 @@ export PORT=/dev/cu.YOUR_CONFIRMED_PORT
 通过 GitHub Release 安装 TypeScript 包。在用户点击事件中调用串口选择器，将 `core-worker.js` 和 `core.wasm` 放在同一目录，可用 `workerURL` 指定 Worker 地址。
 
 ```sh
-npm install https://github.com/Seeed-Studio/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
+npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
 ```
 
 ```ts
@@ -72,11 +72,11 @@ async function program(deployment: unknown, file: File) {
 
 ## 接入 Go
 
-在应用的 Go module 中安装固定版本。macOS 和 Linux 的 arm64、amd64 原生静态库已随模块提供。启用 cgo 并安装 C 编译器。Debian/Ubuntu 还需要 `libudev-dev`。
+使用 `@main` 安装 `Seeed-Solution` 下的 Go 模块，Go 会将解析出的版本写入应用的 `go.mod`。历史标签 v0.1.0 声明的是迁移前的模块路径。macOS 和 Linux 的 arm64、amd64 原生静态库已随模块提供。启用 cgo 并安装 C 编译器。Debian/Ubuntu 还需要 `libudev-dev`。
 
 ```sh
-go get github.com/Seeed-Studio/codecraft-flash/go@v0.1.0
-go install github.com/Seeed-Studio/codecraft-flash/go/cmd/codecraft-flash@v0.1.0
+go get github.com/Seeed-Solution/codecraft-flash/go@main
+go install github.com/Seeed-Solution/codecraft-flash/go/cmd/codecraft-flash@main
 ```
 
 ```go
@@ -85,7 +85,7 @@ import (
     "io"
     "log"
 
-    flash "github.com/Seeed-Studio/codecraft-flash/go"
+    flash "github.com/Seeed-Solution/codecraft-flash/go"
 )
 
 func program(ctx context.Context, port string, deployment []byte, image io.Reader) (flash.NativeResult, error) {

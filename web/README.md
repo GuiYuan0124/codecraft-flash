@@ -3,7 +3,7 @@
 Flash and verify ESP32-S3 factory images over Web Serial. The TypeScript SDK runs the shared CodeCraft Rust engine in a WebAssembly worker. It requires a secure context and a browser with Web Serial and WebAssembly JSPI support.
 
 ```sh
-npm install https://github.com/Seeed-Studio/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
+npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
 ```
 
 ```ts
@@ -22,4 +22,4 @@ async function program(deployment: unknown, file: File) {
 
 Call `program` from a user click. Serve `core-worker.js` and `core.wasm` together. If a bundler relocates these assets, pass the worker’s URL in the `workerURL` option.
 
-[Usage guide](https://github.com/Seeed-Studio/codecraft-flash/tree/main/docs/usage) · [简体中文](https://github.com/Seeed-Studio/codecraft-flash/blob/main/web/README.zh_CN.md) · [Apache-2.0](https://github.com/Seeed-Studio/codecraft-flash/blob/main/LICENSE)
+[Usage guide](https://github.com/Seeed-Solution/codecraft-flash/tree/main/docs/usage) · [简体中文](https://github.com/Seeed-Solution/codecraft-flash/blob/main/web/README.zh_CN.md) · [Apache-2.0](https://github.com/Seeed-Solution/codecraft-flash/blob/main/LICENSE)

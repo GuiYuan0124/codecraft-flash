@@ -27,7 +27,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Seeed-Studio/codecraft-flash.git",
+    "url": "git+https://github.com/Seeed-Solution/codecraft-flash.git",
     "directory": "web"
   },
   "description": "ESP32-S3 firmware flashing and verification over Web Serial using the CodeCraft Rust core",

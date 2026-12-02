@@ -26,13 +26,13 @@ On the 12,482,033-byte Watcher image at 3 Mbaud, median full-flash time across t
 - Stream progress and structured diagnostics to a CLI or browser. Retry events identify the affected Flash interval and the protocol error.
 - Generate a manifest from a local BIN or paste a deployment JSON. Firmware that implements `serial-json-v1` can accept typed settings after flashing and prove that they survived reboot.
 
-## Install v0.1.0
+## Install the SDKs
 
 The Go SDK includes native cores for macOS and Linux on arm64 and amd64. Native flashing requires cgo and a C compiler. Linux also needs the libudev development files. Install the TypeScript package from the GitHub Release.
 
 ```sh
-go get github.com/Seeed-Studio/codecraft-flash/go@v0.1.0
-npm install https://github.com/Seeed-Studio/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
+go get github.com/Seeed-Solution/codecraft-flash/go@main
+npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
 ```
 
 ## Quick start

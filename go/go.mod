@@ -1,4 +1,4 @@
-module github.com/Seeed-Studio/codecraft-flash/go
+module github.com/Seeed-Solution/codecraft-flash/go
 
 go 1.22
 

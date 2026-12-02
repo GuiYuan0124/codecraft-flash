@@ -26,13 +26,13 @@ Watcher 指定镜像共 12,482,033 字节。3 Mbaud 三轮全刷的中位数为�
 - 在 CLI 和浏览器订阅进度、结构化日志。重试事件携带受影响区间的地址和协议错误原因。
 - 从本地 BIN 生成清单，或粘贴完整部署 JSON。实现 `serial-json-v1` 的固件可以在烧录后接收类型化配置，并验证重启后仍能读回。
 
-## 安装 v0.1.0
+## 安装 SDK
 
 Go SDK 支持 macOS 和 Linux 的 arm64、amd64。原生烧录需要 cgo 和 C 编译器。Linux 还需要 libudev 开发文件。通过 GitHub Release 安装 TypeScript 包。
 
 ```sh
-go get github.com/Seeed-Studio/codecraft-flash/go@v0.1.0
-npm install https://github.com/Seeed-Studio/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
+go get github.com/Seeed-Solution/codecraft-flash/go@main
+npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
 ```
 
 ## 快速开始

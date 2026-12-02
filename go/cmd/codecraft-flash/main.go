@@ -6,7 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	flash "github.com/Seeed-Studio/codecraft-flash/go"
+	flash "github.com/Seeed-Solution/codecraft-flash/go"
 	"os"
 	"os/signal"
 	"path/filepath"

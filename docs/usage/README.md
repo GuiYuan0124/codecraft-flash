@@ -7,7 +7,7 @@
 Run these commands from a fresh checkout. The tested native host is macOS arm64 with Go 1.24, Rust 1.89 and a C linker. The Web SDK uses Node 24 with npm. The browser must support Web Serial and WebAssembly JSPI. Chrome 158 on macOS was used for physical acceptance.
 
 ```sh
-git clone https://github.com/Seeed-Studio/codecraft-flash.git
+git clone https://github.com/Seeed-Solution/codecraft-flash.git
 cd codecraft-flash
 bash scripts/build-native.sh
 ./dist/codecraft-flash targets
@@ -52,7 +52,7 @@ The first command rewrites the image and compares every selected byte before boo
 Install the TypeScript package from the GitHub Release. Call the port picker from a user click. Serve `core-worker.js` and `core.wasm` together and pass `workerURL` if the worker is served from a custom URL.
 
 ```sh
-npm install https://github.com/Seeed-Studio/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
+npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
 ```
 
 ```ts
@@ -72,11 +72,11 @@ async function program(deployment: unknown, file: File) {
 
 ## Integrate Go
 
-Install the versioned module in your Go application. It includes native archives for macOS and Linux on arm64 and amd64. Enable cgo and install a C compiler. On Debian or Ubuntu, install `libudev-dev`.
+Use `@main` for the module under `Seeed-Solution`. Go records the resolved version in your application’s `go.mod`. The historical v0.1.0 tag declares the original module path. It includes native archives for macOS and Linux on arm64 and amd64. Enable cgo and install a C compiler. On Debian or Ubuntu, install `libudev-dev`.
 
 ```sh
-go get github.com/Seeed-Studio/codecraft-flash/go@v0.1.0
-go install github.com/Seeed-Studio/codecraft-flash/go/cmd/codecraft-flash@v0.1.0
+go get github.com/Seeed-Solution/codecraft-flash/go@main
+go install github.com/Seeed-Solution/codecraft-flash/go/cmd/codecraft-flash@main
 ```
 
 ```go
@@ -85,7 +85,7 @@ import (
     "io"
     "log"
 
-    flash "github.com/Seeed-Studio/codecraft-flash/go"
+    flash "github.com/Seeed-Solution/codecraft-flash/go"
 )
 
 func program(ctx context.Context, port string, deployment []byte, image io.Reader) (flash.NativeResult, error) {
