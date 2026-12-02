@@ -1,6 +1,6 @@
 {
   "name": "@seeed-studio/codecraft-flash",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "exports": {
     ".": {
@@ -30,7 +30,7 @@
     "url": "git+https://github.com/Seeed-Solution/codecraft-flash.git",
     "directory": "web"
   },
-  "description": "ESP32-S3 firmware flashing and verification over Web Serial using the CodeCraft Rust core",
+  "description": "ESP-family firmware flashing and verification over Web Serial using the CodeCraft Rust core",
   "license": "Apache-2.0",
   "publishConfig": {
     "access": "public",

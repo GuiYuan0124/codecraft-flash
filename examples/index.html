@@ -11,14 +11,14 @@
 <section id="configBox" hidden><h2>应用配置</h2><label>导入本地配置文件<input type="file" id="configFile" accept=".json,application/json"></label><div id="fields"></div>
 <button id="exportValues">下载修改后的配置（含输入值）</button><label><input id="apply" type="checkbox"> 烧录后写入设备配置</label><label><input id="verifyConfig" type="checkbox"> 重启后读回并核对参数</label><button id="configOnly">仅写配置</button></section>
 <section id="advancedBox"><details id="advanced"><summary>高级模式</summary><div class="opts">
-<label>写入模式<select id="policy"><option value="full-image">完整镜像</option><option value="selected-ranges">指定区间</option></select></label>
-<label>烧录波特率<select id="baud"><option>3000000</option><option>2000000</option></select></label>
+<label>写入模式<select id="policy"><option value="full-image">完整镜像</option><option value="quick-upgrade" disabled>快速升级（跳过相同分区）</option><option value="selected-ranges">指定区间</option></select></label>
+<label>烧录波特率<select id="baud" disabled><option value="">使用板型默认速率</option></select></label>
 <label>独立压缩区间（B）<select id="rangeBytes"><option>65536</option><option>131072</option><option selected>262144</option><option>524288</option></select></label>
 <label>协议块（B）<select id="blockBytes"><option>1024</option><option>2048</option><option selected>4096</option></select></label>
 <label>Rust 写入块覆盖<select id="nativeBlock"><option value="">使用清单</option><option value="8192">8 KiB</option><option value="16384">16 KiB</option></select></label><label>每区间最大重试次数<input type="number" id="maxRetries" min="0" max="3" value="2"></label></div>
 <label><input id="readback" type="checkbox"> 逐字节读回校验</label>
 <label id="rangesLabel" hidden>写入区间（每行填写起始地址和字节数）<textarea id="ranges" rows="3" spellcheck="false" placeholder="0x410000 0x40000"></textarea></label>
-<small>ESP32-S3 工厂 BIN 基址为 0x0。局部写入使用相同文件偏移，内部区间按 4 KiB 扇区对齐。</small></details></section></div>
+<small>合并 BIN 从 0x0 写入。SDK 按所选芯片核对文件内的启动镜像。局部写入使用相同文件偏移，内部区间按 4 KiB 扇区对齐。</small></details></section></div>
 <aside><h2>写入计划</h2><output id="plan">等待部署 JSON。</output><label id="portLabel">串口<select id="portMode"><option value="known">复用唯一已授权的匹配串口</option><option value="choose">手动选择串口</option></select></label><button class="primary" id="flash" disabled>全量烧录</button>
 <button id="verify" disabled>只读校验已烧固件</button>
-<div id="flashProgress" hidden><label id="progressLabel" for="progress">烧录进度</label><progress id="progress" value="0" max="100"></progress></div><pre id="status" role="status"></pre></aside></div></fieldset><section id="logPanel" hidden><h2>烧录日志</h2><pre id="logLines" role="log"></pre><button type="button" id="copyLog">复制日志</button> <button type="button" id="saveLog">导出 JSONL</button><span id="logFeedback" role="status"></span></section></main><script type="module" src="./app.js"></script></body></html>
+<div id="flashProgress" hidden><label id="progressLabel" for="progress">烧录进度</label><progress id="progress" value="0" max="100"></progress></div><output id="upgradeResult"></output><pre id="status" role="status"></pre></aside></div></fieldset><section id="logPanel" hidden><h2>烧录日志</h2><pre id="logLines" role="log"></pre><button type="button" id="copyLog">复制日志</button> <button type="button" id="saveLog">导出 JSONL</button><span id="logFeedback" role="status"></span></section></main><script type="module" src="./app.js"></script></body></html>

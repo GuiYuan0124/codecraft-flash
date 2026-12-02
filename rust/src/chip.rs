@@ -1,6 +1,8 @@
-//! ESP32-S3 qualification and RAM loading. Register definitions match the pinned Go adapter and Espressif ESP32S3ROM.
+//! ESP ROM qualification, revision-specific RAM loading and SPI flash detection.
+use crate::error;
 use crate::{
     plan::Profile,
+    silicon::Silicon,
     wire::{words, xor, Session},
 };
 use anyhow::{bail, ensure, Context, Result};
@@ -22,6 +24,7 @@ pub(crate) struct Chip {
     pub wire: Session,
     pub identity: (u32, u32),
     pub capacity: usize,
+    pub revision: Option<u32>,
     pub block: usize,
     pub connection_retries: usize,
 }
@@ -34,8 +37,132 @@ impl Session {
     fn set_reg(&mut self, addr: u32, value: u32, mask: u32) -> Result<()> {
         self.ack(9, &words(&[addr, value, mask, 0]), 0)
     }
-    fn upload(&mut self, block: usize) -> Result<()> {
-        let stub: Stub = serde_json::from_str(include_str!("../../go/assets/esp32s3.json"))?;
+    fn qualify(&mut self, chip: &Silicon) -> Result<()> {
+        // S2 returns a 12-byte security report with no chip ID. Original ESP32
+        // has no GET_SECURITY_INFO and uses ROM magic and read-only eFuse fields.
+        if chip.id == 0 {
+            ensure!(self.reg(0x40001000)? == 0x00f01d83, error::CHIP.failure());
+            let crypt = self.reg(0x3ff5a000)? & (0x7f << 20);
+            ensure!(
+                crypt == 0 && self.reg(0x3ff5a018)? & 0x30 == 0,
+                error::PROTECTED.failure()
+            );
+            return Ok(());
+        }
+        let report = self.cmd(0x14, &[], 0, Duration::from_secs(2))?.1;
+        if chip.id == 2 {
+            ensure!(
+                report.len() == 12 && self.reg(0x40001000)? == 0x000007c6,
+                error::CHIP.failure()
+            );
+        } else {
+            ensure!(
+                report.len() == 20
+                    && u32::from_le_bytes(report[12..16].try_into()?) == chip.id as u32,
+                error::CHIP.failure()
+            );
+        }
+        ensure!(
+            u32::from_le_bytes(report[..4].try_into()?) & 5 == 0 && report[4] == 0,
+            error::PROTECTED.failure()
+        );
+        Ok(())
+    }
+    // Espressif v5.7.0 targets/*: get_major_chip_version/get_minor_chip_version.
+    fn revision(&mut self, chip: &Silicon) -> Result<u32> {
+        let base = chip.mac_reg;
+        let (major, minor) = match chip.id {
+            0 => {
+                let a = self.reg(0x3ff5a00c)?;
+                let b = self.reg(0x3ff5a014)?;
+                let date = self.reg(0x3ff6607c)?;
+                let bits = ((date >> 31) << 2) | (((b >> 20) & 1) << 1) | ((a >> 15) & 1);
+                let major = match bits {
+                    1 => 1,
+                    3 => 2,
+                    7 => 3,
+                    _ => 0,
+                };
+                (major, (b >> 24) & 3)
+            }
+            2 => {
+                let a = self.reg(base + 12)?;
+                (
+                    (a >> 18) & 3,
+                    (((a >> 20) & 1) << 3) | ((self.reg(base + 16)? >> 4) & 7),
+                )
+            }
+            5 | 9 => {
+                let a = self.reg(base + 20)?;
+                let b = self.reg(base + 12)?;
+                let minor = (((a >> 23) & 1) << 3) | ((b >> 18) & 7);
+                if chip.id == 9
+                    && minor & 7 == 0
+                    && (b >> 24) & 7 == 1
+                    && self.reg(base + 40)? & 3 == 1
+                {
+                    (0, 0)
+                } else {
+                    ((a >> 24) & 3, minor)
+                }
+            }
+            12 => {
+                let w = self.reg(base + 4)?;
+                ((w >> 20) & 3, (w >> 16) & 15)
+            }
+            13 | 28 | 32 => {
+                let w = self.reg(base + 12)?;
+                ((w >> 22) & 3, (w >> 18) & 15)
+            }
+            16 => {
+                let w = self.reg(base + 12)?;
+                ((w >> 21) & 3, (w >> 18) & 7)
+            }
+            25 => {
+                let w = self.reg(base + 20)?;
+                ((w >> 8) & 3, (w >> 4) & 15)
+            }
+            20 | 23 => {
+                let w = self.reg(base + 8)?;
+                ((w >> 4) & 3, w & 15)
+            }
+            18 => {
+                let w = self.reg(base + 8)?;
+                ((((w >> 23) & 1) << 2) | ((w >> 4) & 3), w & 15)
+            }
+            _ => bail!("missing chip revision decoder"),
+        };
+        Ok(major * 100 + minor)
+    }
+    // esptool v5.7.0 ESP32P4ROM.get_chip_revision and power_on_flash.
+    fn prepare_p4(&mut self, revision: u32) -> Result<()> {
+        if revision < 301 {
+            return Ok(());
+        }
+        const DATE: u32 = 0x501153fc;
+        const LDO: u32 = 0x501151b8;
+        const ANA: u32 = 0x501151bc;
+        if revision == 302 && self.reg(0x5012d034)? & (1 << 16) != 0 {
+            if self.reg(DATE)? & 3 == 3 {
+                self.set_reg(DATE, 0, 3)?;
+            }
+            return Ok(());
+        }
+        self.set_reg(0x5011010c, 1, u32::MAX)?;
+        sleep(Duration::from_millis(10));
+        self.set_reg(ANA, 1 << 27, 1 << 27)?;
+        self.set_reg(LDO, 1 << 7, 1 << 7)?;
+        self.set_reg(DATE, 3, 3)?;
+        sleep(Duration::from_micros(50));
+        self.set_reg(ANA, 0, 1 << 27)?;
+        self.set_reg(LDO, 0, 0xff << 23)?;
+        self.set_reg(LDO, 0x80, 0x80)?;
+        self.set_reg(LDO, 0, 1 << 7)?;
+        sleep(Duration::from_micros(1800));
+        Ok(())
+    }
+    fn upload(&mut self, block: usize, program: &str) -> Result<()> {
+        let stub: Stub = serde_json::from_str(program)?;
         for (start, b64) in [(stub.text_start, stub.text), (stub.data_start, stub.data)] {
             let bytes = STANDARD.decode(b64)?;
             self.ack(
@@ -55,7 +182,7 @@ impl Session {
         self.ack(6, &words(&[0, stub.entry]), 0)?;
         ensure!(
             self.packet(Instant::now() + Duration::from_secs(3))? == b"OHAI",
-            "missing RAM stub greeting"
+            error::PROTOCOL.failure()
         );
         self.stub = true;
         Ok(())
@@ -65,34 +192,34 @@ impl Session {
         b.extend_from_slice(data);
         self.ack(op, &b, xor(data))
     }
-    fn capacity(&mut self) -> Result<usize> {
-        const SPI: u32 = 0x60002000;
-        let (usr, usr2) = (SPI + 0x18, SPI + 0x20);
+    fn capacity(&mut self, chip: &Silicon) -> Result<usize> {
+        let spi = chip.spi_base;
+        let (usr, usr2) = (spi + chip.usr, spi + chip.usr2);
         let (old, old2) = (self.reg(usr)?, self.reg(usr2)?);
         let read = (|| {
             for (a, v) in [
-                (SPI + 0x28, 23),
+                (spi + chip.miso_len, 23),
                 (usr, 1 << 31 | 1 << 28),
                 (usr2, 7 << 28 | 0x9f),
-                (SPI + 0x58, 0),
-                (SPI, 1 << 18),
+                (spi + chip.w0, 0),
+                (spi, 1 << 18),
             ] {
                 self.set_reg(a, v, u32::MAX)?;
             }
             for _ in 0..10 {
-                if self.reg(SPI)? & (1 << 18) == 0 {
-                    let mut code = self.reg(SPI + 0x58)? >> 16 & 255;
+                if self.reg(spi)? & (1 << 18) == 0 {
+                    let mut code = self.reg(spi + chip.w0)? >> 16 & 255;
                     if (0x34..=0x3a).contains(&code) {
                         code -= 0x20
                     }
                     if (0x20..=0x22).contains(&code) {
                         code -= 6
                     }
-                    ensure!((0x14..=0x1c).contains(&code), "unknown JEDEC capacity");
+                    ensure!((0x14..=0x1c).contains(&code), error::CAPACITY.failure());
                     return Ok(1usize << code);
                 }
             }
-            bail!("SPI RDID timed out")
+            bail!(error::TIMEOUT.failure())
         })();
         let restore = self.set_reg(usr, old, u32::MAX);
         let restore2 = self.set_reg(usr2, old2, u32::MAX);
@@ -101,7 +228,31 @@ impl Session {
         read
     }
     pub(crate) fn reset(&mut self) -> Result<()> {
-        self.set_reg(0x6000812c, 0, 1)?;
+        // S3 keeps FORCE_DOWNLOAD_BOOT set on some USB reset paths.
+        if self.silicon_id == 9 {
+            self.set_reg(0x6000812c, 0, 1)?;
+        }
+        // esptool v5.7.0 ESP32S2/P4/S31ROM.hard_reset (native USB-OTG).
+        // External USB-UART bridges reset the chip by driving RTS.
+        if self.usb == (0x303a, self.silicon_id) {
+            let id = self.silicon_id;
+            let watchdog = match id {
+                2 if self.reg(0x3f404038)? & (1 << 3) == 0 && self.reg(0x3f408128)? & 1 == 0 => {
+                    Some((0x3f4080ac, 0x3f408094))
+                }
+                18 => Some((0x50116018, 0x50116000)),
+                32 => Some((0x20801018, 0x20801000)),
+                _ => None,
+            };
+            if let Some((protect, config)) = watchdog {
+                self.set_reg(protect, 0x50d83aa1, u32::MAX)?;
+                self.set_reg(config + 4, 2000, u32::MAX)?;
+                self.set_reg(config, (1 << 31) | (5 << 28) | (1 << 8) | 2, u32::MAX)?;
+                self.set_reg(protect, 0, u32::MAX)?;
+                sleep(Duration::from_millis(500));
+                return Ok(());
+            }
+        }
         self.signals(false, true, 100)?;
         self.signals(false, false, 0)
     }
@@ -116,23 +267,32 @@ impl Chip {
     ) -> Result<Self> {
         let mut pinned = expected;
         let mut retries = 0;
-        let (mut s, identity, flash_block) = loop {
+        let (mut s, identity, flash_block, revision) = loop {
             let mut s = Session::open(path, p)?;
             s.sync()?;
-            let security = s.cmd(0x14, &[], 0, Duration::from_secs(2))?.1;
+            let chip = Silicon::for_name(&p.chip)?;
+            s.qualify(chip)?;
+            let revision = if p.id.starts_with("esp/") || matches!(chip.id, 12 | 18) {
+                Some(s.revision(chip)?)
+            } else {
+                None
+            };
             ensure!(
-                u32::from_le_bytes(security[12..16].try_into()?) == 9
-                    && u32::from_le_bytes(security[..4].try_into()?) & 5 == 0
-                    && security[4] == 0,
-                "unexpected or protected ESP32-S3"
+                chip.id != 12 || revision != Some(0),
+                error::UNSUPPORTED.failure()
             );
-            let identity = (s.reg(0x60007044)?, s.reg(0x60007048)? & 0xffff);
+            if chip.id == 18 {
+                s.prepare_p4(revision.context("missing P4 revision")?)?;
+            }
+            s.silicon_id = chip.id;
+            let identity = (s.reg(chip.mac_reg)?, s.reg(chip.mac_reg + 4)? & 0xffff);
             ensure!(
                 pinned.is_none_or(|id| id == identity),
-                "device identity changed during retry"
+                error::IDENTITY.failure()
             );
             pinned = Some(identity);
-            let usb_otg = s.usb == (0x303a, 9);
+            let otg_capable = matches!(chip.id, 2 | 9 | 18 | 32);
+            let usb_otg = otg_capable && (s.usb == (0x303a, chip.id) || s.usb == (0, 0));
             let flash_block = if usb_otg { block.min(2048) } else { block };
             let ram_block = if s.watcher {
                 if retries == 0 {
@@ -145,8 +305,8 @@ impl Chip {
             } else {
                 0x1800
             };
-            match s.upload(ram_block) {
-                Ok(()) => break (s, identity, flash_block),
+            match s.upload(ram_block, chip.stub(revision.unwrap_or(0))?) {
+                Ok(()) => break (s, identity, flash_block, revision),
                 Err(e) if s.watcher && retries < 2 && e.is::<crate::wire::RamChecksum>() => {
                     retries += 1;
                     crate::diagnostics::retry(
@@ -168,10 +328,47 @@ impl Chip {
             s.baud = baud;
             sleep(Duration::from_millis(50));
         }
-        let capacity = s.capacity().context("JEDEC capacity")?;
+        let silicon = Silicon::for_name(&p.chip)?;
+        if silicon.id != 9 {
+            s.ack(0x0d, &words(&[0]), 0)?;
+        }
+        // espflash Esp32Target::begin: the RTC watchdog can interrupt a long
+        // programming session on the integrated USB Serial/JTAG interface.
+        if s.usb == (0x303a, 0x1001) {
+            let regs = match silicon.id {
+                12 => Some((0x6000809c, 0x60008084)),
+                5 => Some((0x600080a8, 0x60008090)),
+                23 | 20 => Some((0x600b1c18, 0x600b1c00)),
+                18 => Some((0x50116018, 0x50116000)),
+                9 => Some((0x600080b0, 0x60008098)),
+                32 => Some((0x20801018, 0x20801000)),
+                _ => None,
+            };
+            if let Some((protect, config)) = regs {
+                s.set_reg(protect, 0x50d83aa1, u32::MAX)?;
+                s.set_reg(config, 0, u32::MAX)?;
+                s.set_reg(protect, 0, u32::MAX)?;
+            }
+        }
+        let capacity = s
+            .capacity(silicon)
+            .or_else(|err| {
+                if silicon.id != 0 {
+                    return Err(err);
+                }
+                // espflash SpiAttachParams::esp32_pico_d4, CLK/Q/D/HD/CS = 6/17/8/11/16.
+                s.ack(
+                    0x0d,
+                    &words(&[(11 << 24) | (16 << 18) | (8 << 12) | (17 << 6) | 6]),
+                    0,
+                )?;
+                s.capacity(silicon)
+            })
+            .context("JEDEC capacity")?;
         ensure!(
-            capacity >= p.layout_bytes && p.physical_bytes.is_none_or(|n| capacity == n),
-            "flash capacity mismatch"
+            (p.id.starts_with("esp/") || capacity >= p.layout_bytes)
+                && p.physical_bytes.is_none_or(|n| capacity == n),
+            error::CAPACITY.failure()
         );
         s.ack(
             0x0b,
@@ -180,6 +377,7 @@ impl Chip {
         )?;
         Ok(Self {
             wire: s,
+            revision,
             identity,
             capacity,
             block: flash_block,

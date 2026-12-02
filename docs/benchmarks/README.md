@@ -2,6 +2,52 @@
 
 [简体中文](README.zh_CN.md) · [Machine-readable runs](runs.json) · [Usage guide](../usage/README.md)
 
+## Full-flash times by device
+
+The table shows the initial December 1, 2026 comparison. Each client writes the entire BIN at `0x0` and verifies its device MD5 before reset. Three-run entries show the median. Single-run entries show the measured time.
+
+| Device | Firmware | Image bytes | Baud | Go CLI (s) | Chrome (s) | Verified runs per client |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Wio Tracker L2 | wifi_scan | 813,792 | 115,200 | 6.72 | 6.84 | 3 |
+| SenseCAP Watcher | desktop clock | 385,008 | 3,000,000 | 5.67 | 5.56 | 3 |
+| SenseCAP Watcher | offline assistant | 12,482,033 | 3,000,000 | 78.89 | 80.99 | 3 |
+| reTerminal E1001 | epd_hello | 265,536 | 115,200 | 14.99 | 14.47 | 1 |
+| reTerminal Sticky | E-book Reader v0.3.3 | 16,777,216 | 921,600 | 158.14 | 161.48 | 1 |
+
+On December 2, 2026, Chrome WASM repeated the E-book Reader v0.3.3 full flash on the same Sticky at 921600 baud. The freshly downloaded 16 MiB BIN had the same SHA-256 as the December 1 image. Click to verified result took 162.15 s, including 139.46 s for writing and 19.09 s for device MD5 verification, with 0 retries. The previous run took 161.48 s.
+
+Watcher uses SDK operation time. Other Go CLI entries use process start to exit. Chrome uses SDK invocation to return on L2 and button click to verified result on E1001 and Sticky. Port authorization precedes timing.
+
+For each new device or image, append full-flash results by device, firmware and client. Retain image size and SHA-256, baud, timing boundaries, per-run durations and verification results. Keep failed attempts separately.
+
+[L2 native](runs.json) · [L2 Chrome](browser-runs.json) · [Watcher clock](watcher-desktop-clock.json) · [Watcher offline assistant](watcher-full-flash.json) · [E1001 and Sticky runs](reterminal-full-flash.json)
+
+## Sticky regression with the 13-chip core
+
+| Host | Mode | Programmed bytes | Library bytes skipped | Wall time |
+| --- | --- | ---: | ---: | ---: |
+| Go CLI | Full image | 16,777,216 | 0 | 137.95 s |
+| Chrome WASM | Full image | 16,777,216 | 0 | 139.08 s |
+| Go CLI | Quick upgrade | 1,572,864 | 14,614,528 | 29.68 s |
+| Chrome WASM | Quick upgrade | 1,572,864 | 14,614,528 | 30.62 s |
+
+On December 2, 2026, the same Sticky ran at 921600 baud with 16 KiB write blocks. All four device MD5 checks passed with zero retries. Both full flashes booted at offset 0. Quick upgrades left another 589,824 bytes untouched and retained the saved current and next page offsets of 368 and 620 after reboot. The device finished on release 0.3.3 with its original reader state. Both hosts also verified the application through the generic `esp/esp32s3` profile. [Run receipts and reading state](sticky-esp-family-regression.json)
+
+## Sticky e-book write block comparison
+
+On December 2, 2026, Chrome WASM flashed the entire 16 MiB E-book Reader v0.3.3 image to the same reTerminal Sticky at 921600 baud. Three consecutive 4 KiB runs preceded three consecutive 16 KiB runs. Wall time spans the flash button click to the verification result.
+
+| Write block | Round | Total (s) | Write (s) | Verify (s) | Retries | Device MD5 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 4 KiB | 1 | 161.64 | 138.90 | 19.09 | 0 | Passed |
+| 4 KiB | 2 | 161.75 | 138.89 | 19.08 | 0 | Passed |
+| 4 KiB | 3 | 161.47 | 138.63 | 19.08 | 0 | Passed |
+| 16 KiB | 1 | 139.74 | 116.94 | 19.07 | 0 | Passed |
+| 16 KiB | 2 | 139.34 | 116.65 | 19.09 | 0 | Passed |
+| 16 KiB | 3 | 139.47 | 116.71 | 19.09 | 0 | Passed |
+
+Three-run median wall times were 161.64 s at 4 KiB and 139.47 s at 16 KiB. 6 of six runs passed whole-image device MD5 verification, and 0 finished in under 120 seconds. The fastest verified run took 139.34 s. [Per-run data](sticky-write-blocks.json)
+
 ## Wio Tracker L2 versus stock esptool
 
 Wio Tracker L2, native USB, 115200 configured baud, macOS 26.5.2 arm64, 813,792-byte `wifi_scan` factory BIN. Both tools used compression, wrote the entire image at address zero, verified device MD5 and reset the board. The timer spans process launch to exit and includes host preparation, serial connection, write, verification and reset. Optional byte-by-byte readback was disabled. The configured line rate on a native USB port does not imply a physical 115200-bit/s UART transfer.

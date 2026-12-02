@@ -1,4 +1,5 @@
 //! Factory deployment planning. All addresses are byte offsets into the original BIN.
+use crate::error::{FlashError, MANIFEST};
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -9,6 +10,9 @@ use std::collections::HashSet;
 pub(crate) struct Profile {
     pub id: String,
     pub format: String,
+    pub chip: String,
+    pub chip_id: u16,
+    pub boot_offset: usize,
     pub layout_bytes: usize,
     pub physical_bytes: Option<usize>,
     pub bauds: Vec<u32>,
@@ -53,6 +57,7 @@ struct Manifest {
     erase_policy: String,
     variant: Option<String>,
     ranges: Option<Vec<Region>>,
+    upgrade_ranges: Option<Vec<Region>>,
     range_bytes: Option<usize>,
     block_bytes: Option<usize>,
     max_retries: Option<usize>,
@@ -105,7 +110,7 @@ pub struct Plan {
     pub(crate) size_bytes: usize,
     pub(crate) sha256: String,
     pub(crate) baud: u32,
-    write_policy: String,
+    pub(crate) write_policy: String,
     write_bytes: usize,
     pub(crate) range_bytes: usize,
     pub(crate) block_bytes: usize,
@@ -122,22 +127,20 @@ impl Plan {
     /// Select a native write packet size after the shared manifest has been validated.
     /// The ESP32-S3 stub permits 16 KiB DATA blocks. The USB-OTG transport
     /// applies its own 2 KiB ceiling during chip qualification.
-    pub fn with_native_write_block(mut self, bytes: usize) -> Result<Self> {
-        ensure!(
-            matches!(bytes, 1024 | 2048 | 4096 | 8192 | 16384),
-            "unsupported native write block"
-        );
+    pub fn with_native_write_block(mut self, bytes: usize) -> Result<Self, FlashError> {
+        if !matches!(bytes, 1024 | 2048 | 4096 | 8192 | 16384) {
+            return Err(MANIFEST.failure_in("prepare"));
+        }
         self.block_bytes = bytes;
         Ok(self)
     }
 
     /// Select the initial device-to-host packet size for a verified byte readback.
     /// The pinned stub caps each READ_FLASH packet at 4096 bytes.
-    pub fn with_native_read_block(mut self, bytes: usize) -> Result<Self> {
-        ensure!(
-            matches!(bytes, 128 | 256 | 512 | 1024 | 2048 | 4096),
-            "unsupported native read block"
-        );
+    pub fn with_native_read_block(mut self, bytes: usize) -> Result<Self, FlashError> {
+        if !matches!(bytes, 128 | 256 | 512 | 1024 | 2048 | 4096) {
+            return Err(MANIFEST.failure_in("prepare"));
+        }
         self.native_read_block = Some(bytes);
         Ok(self)
     }
@@ -146,6 +149,11 @@ impl Plan {
     pub fn target(&self) -> &str {
         &self.target
     }
+}
+pub fn chip_name(target: &str) -> Result<String, FlashError> {
+    profile(target)
+        .map(|p| p.chip)
+        .map_err(|_| MANIFEST.failure_in("prepare"))
 }
 fn check_fields(m: &Manifest) -> Result<()> {
     if m.config.is_none() && m.fields.is_none() {
@@ -231,12 +239,18 @@ fn deployment(doc: Value) -> Result<Value> {
             matches!(doc["schema_version"].as_u64(), Some(1 | 2))
                 && doc["format"] == "bin"
                 && doc["purpose"] == "factory"
-                && l["chip"] == "esp32s3"
+                && l["chip"] == p.format.trim_end_matches("-factory-bin")
                 && l["format"] == "bin"
                 && l["purpose"] == "factory"
                 && l["address_space"] == "flash"
                 && l["base_address"] == 0
-                && l["flash_capacity"] == p.layout_bytes
+                && l["flash_capacity"]
+                    .as_u64()
+                    .is_some_and(|c| if p.id.starts_with("esp/") {
+                        c >= img["size"].as_u64().unwrap_or(u64::MAX) && c <= p.layout_bytes as u64
+                    } else {
+                        c == p.layout_bytes as u64
+                    })
                 && l["write_range"]["start"] == 0
                 && l["write_range"]["end"] == img["size"],
             "invalid release layout"
@@ -299,6 +313,7 @@ fn deployment(doc: Value) -> Result<Value> {
     ensure!(n.to_string() == size, "invalid size");
     let policy = match c["write_policy"].as_str() {
         Some("full_image") => "full-image",
+        Some("quick_upgrade") => "quick-upgrade",
         Some("selected_ranges") => "selected-ranges",
         _ => bail!("invalid write policy"),
     };
@@ -306,6 +321,7 @@ fn deployment(doc: Value) -> Result<Value> {
     for (a, b) in [
         ("mcu_variant", "variant"),
         ("flash_ranges", "ranges"),
+        ("flash_upgrade_ranges", "upgradeRanges"),
         ("flash_range_bytes", "rangeBytes"),
         ("flash_block_bytes", "blockBytes"),
         ("flash_max_retries", "maxRetries"),
@@ -322,7 +338,11 @@ fn deployment(doc: Value) -> Result<Value> {
 /// ```
 /// assert!(mcu_esptool::plan::parse(b"{}").is_err());
 /// ```
-pub fn parse(bytes: &[u8]) -> Result<Plan> {
+pub fn parse(bytes: &[u8]) -> Result<Plan, FlashError> {
+    parse_document(bytes).map_err(|_| MANIFEST.failure_in("prepare"))
+}
+
+fn parse_document(bytes: &[u8]) -> Result<Plan> {
     let mut doc = deployment(serde_json::from_slice(bytes)?)?;
     normalize(&mut doc)?;
     let m: Manifest = serde_json::from_value(doc)?;
@@ -359,7 +379,25 @@ pub fn parse(bytes: &[u8]) -> Result<Plan> {
             && max_retries <= 3,
         "unsupported transfer settings"
     );
+    if let Some(rs) = &m.upgrade_ranges {
+        ensure!((1..=256).contains(&rs.len()), "invalid upgrade range count");
+        let mut end = 0;
+        for r in rs {
+            ensure!(
+                r.offset >= end && r.offset % 4096 == 0 && r.length > 0 && r.length % 4096 == 0,
+                "invalid upgrade sector range"
+            );
+            end = r
+                .offset
+                .checked_add(r.length)
+                .context("upgrade range overflow")?;
+            ensure!(end <= m.size_bytes, "upgrade range outside BIN");
+        }
+    }
     let regions = match (m.write_policy.as_str(), m.ranges) {
+        ("quick-upgrade", None) => m
+            .upgrade_ranges
+            .context("publisher upgrade ranges required")?,
         ("full-image", None) => vec![Region {
             offset: 0,
             length: m.size_bytes,

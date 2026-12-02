@@ -1,3 +1,4 @@
+import {FlashError,hostFailure} from './errors.js';
 import {withOperationLog, type FlashLogEvent, type Diagnostic} from './log.js';
 import {buildPlan,type Manifest} from './plan.js';
 import {espProfile} from './targets.js';
@@ -6,7 +7,7 @@ import {claim,release} from './port.js';
 import {BrowserLink} from './serial-link.js';
 
 export interface FlashProgress {
-    stage: 'prepare' | 'connect' | 'write' | 'retry' | 'verify' | 'readback' | 'readback-retry' | 'reset' | 'done';
+    stage: 'prepare' | 'connect' | 'compare' | 'write' | 'retry' | 'verify' | 'readback' | 'readback-retry' | 'reset' | 'done';
     /** Cumulative confirmed image bytes written. Zero for verify-only operations. */
     completedBytes: number;
     /** Confirmed bytes within the active phase, including on retry events. */
@@ -19,7 +20,7 @@ export interface FlashProgress {
     retries: number;
 }
 export interface FlashOptions{signal?:AbortSignal;onLog?:(event:FlashLogEvent)=>void;onProgress?:(e:FlashProgress)=>void;readback?:boolean;workerURL?:URL;writeBlockBytes?:number}
-export type FlashResult=ReturnType<typeof buildPlan>&{status:'verified';backend:string;operation:'flash'|'verify';programmedBytes:number;connectionRetries:number;digests:{offset:number;length:number;md5:string}[];
+export type FlashResult=ReturnType<typeof buildPlan>&{status:'verified';chip:string;backend:string;operation:'flash'|'verify';programmedBytes:number;skippedBytes:number;preservedBytes:number;compareMs:number;skippedRanges:{offset:number;length:number;md5:string}[];connectionRetries:number;frameRetries:number;rangeReplays:number;digests:{offset:number;length:number;md5:string}[];
  compressedBytes:number;retries:number;connectMs:number;writeMs:number;verifyMs:number;elapsedMs:number;readbackBytes:number;readbackMs:number;readbackRetries:number;readbackBauds?:number[];readbackBlockBytes?:number[];capacityBytes:number;effectiveBlockBytes:number};
 export function flash(port:SerialPort,manifest:Manifest,input:Uint8Array,opts:FlashOptions={}):Promise<FlashResult>{
  return execute(port,manifest,input,opts,false);
@@ -30,9 +31,9 @@ export function verify(port:SerialPort,manifest:Manifest,input:Uint8Array,opts:F
 async function execute(port:SerialPort,manifest:Manifest,input:Uint8Array,opts:FlashOptions,verifyOnly:boolean):Promise<FlashResult>{
  const op=verifyOnly?'verify':'flash';
  return withOperationLog(op,opts.onLog,opts.signal,async emit=>{
-   const plan=buildPlan(manifest);
-   if(input.length!==plan.sizeBytes)throw Error('Image size mismatch');
-   if(!matchesPort(espProfile(plan.target),port))throw Error('Serial bridge mismatch');
+   const plan = buildPlan(manifest);
+   if(input.length!==plan.sizeBytes)throw hostFailure('image.invalid','prepare','Image size mismatch');
+   if(!matchesPort(espProfile(plan.target),port))throw hostFailure('transport.bridge_mismatch','connect','Serial bridge mismatch');
    const request={op,port:'web-serial',manifest,readback:!!opts.readback,writeBlockBytes:opts.writeBlockBytes};
    return runCore<FlashResult>(port, request, input, opts, emit);
  });
@@ -42,32 +43,61 @@ export async function runCore<T>(port:SerialPort,request:Record<string,unknown>,
  if(opts.onLog && !emit && (operation==='flash' || operation==='verify' || operation==='config')){
    return withOperationLog(operation,opts.onLog,opts.signal,observer=>runCore<T>(port,request,input,opts,observer));
  }
- opts.signal?.throwIfAborted();
+ let stage='prepare';
+ const cancelled=()=>hostFailure('operation.cancelled',stage,'Operation cancelled',opts.signal?.reason);
+ if(opts.signal?.aborted)throw cancelled();
  claim(port);
- const link=new BrowserLink(port,request.op!=='config');
+ let link: BrowserLink | undefined;
  let worker:Worker|undefined,abort:(()=>void)|undefined;
+ let primary: FlashError | undefined;
  let inFlight:Promise<unknown>=Promise.resolve();
  try{
+   const transport = new BrowserLink(port,request.op!=='config');
+   link = transport;
    worker=new Worker(opts.workerURL??new URL('./core-worker.js',import.meta.url),{type:'module'});
    const w=worker,bytes=Uint8Array.from(input),info=port.getInfo();
    return await new Promise<T>((resolve,reject)=>{
-     abort=()=>{w.terminate();reject(opts.signal!.reason??Error('Cancelled'));};
+     abort=()=>{w.terminate();reject(cancelled());};
      opts.signal?.addEventListener('abort',abort,{once:true});
-     w.onerror=e=>reject(Error(e.message));w.onmessageerror=()=>reject(Error('Worker message decoding failed'));
-     w.onmessage=({data})=>{
-       if(data.type==='log'){emit?.(data.event);return;}
-       if(data.type==='progress'){try{opts.onProgress?.(data.value);}catch(e){reject(e);}return;}
-       if(data.type==='finish'){try{if(data.error)reject(Error(data.error));else resolve(JSON.parse(data.result));}catch(e){reject(e);}return;}
-       inFlight=link.dispatch(data.op,data.args).then(value=>{
+     if(opts.signal?.aborted){abort();return;}
+     w.onerror = event => reject(hostFailure('core.internal',stage,'WebAssembly worker failed',event));
+     w.onmessageerror = () => reject(hostFailure('core.internal',stage,'Worker message decoding failed'));
+     w.onmessage = ({data}) => {
+       if(data.type === 'log'){
+         stage = data.event.stage;
+         emit?.(data.event);
+         return;
+       }
+       if(data.type === 'progress'){
+         if(data.value.stage !== 'retry' && data.value.stage !== 'readback-retry') stage = data.value.stage;
+         try { opts.onProgress?.(data.value); } catch(cause) { reject(cause); }
+         return;
+       }
+       if(data.type === 'finish'){
+         if(data.failure) reject(new FlashError(data.failure));
+         else {
+           try { resolve(JSON.parse(data.result)); }
+           catch(cause) { reject(hostFailure('core.internal',stage,'Invalid Rust result',cause)); }
+         }
+         return;
+       }
+       inFlight=transport.dispatch(data.op,data.args).then(value=>{
          const copy=value?Uint8Array.from(value):undefined;
          w.postMessage({type:'reply',id:data.id,value:copy},copy?[copy.buffer]:[]);
-       }).catch(error=>w.postMessage({type:'reply',id:data.id,error:String(error)}));
+       }).catch(()=>w.postMessage({type:'reply',id:data.id,error:'Serial input/output failed'}));
      };
-     w.postMessage({type:'start',request,bytes,logs:!!emit,vid:info.usbVendorId??0,pid:info.usbProductId??0},[bytes.buffer]);
+     w.postMessage({type:'start',request,bytes,logs:!!emit || (operation==='config' && !!opts.signal),vid:info.usbVendorId??0,pid:info.usbProductId??0},[bytes.buffer]);
    });
+ }catch(cause){
+   primary=cause instanceof FlashError ? cause : hostFailure('core.internal',stage,'Flash operation failed',cause);
+   throw primary;
  }finally{
    if(abort)opts.signal?.removeEventListener('abort',abort);
    if(worker){worker.onmessage=null;worker.terminate();}
-   try{await inFlight;await link.close();}finally{release(port);}
+   try{await inFlight;await link?.close();}catch(cause){
+     const cleanup=hostFailure('transport.close_failed','reset','Could not close the serial port',cause);
+     if(!primary)throw cleanup;
+     primary.cleanup ??= cleanup;
+   }finally{release(port);}
  }
 }

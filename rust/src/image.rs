@@ -1,6 +1,6 @@
 //! Factory validation and deterministic parallel preparation of independent deflate streams.
+use crate::error;
 use crate::plan::{profile, Plan};
-#[cfg(not(target_arch = "wasm32"))]
 use anyhow::Context;
 use anyhow::{ensure, Result};
 use flate2::{write::ZlibEncoder, Compression};
@@ -17,41 +17,116 @@ pub fn load(path: &Path, plan: &Plan) -> Result<Vec<u8>> {
     validate(&image, plan)?;
     Ok(image)
 }
-fn header(data: &[u8], offset: usize) -> bool {
+fn header(data: &[u8], offset: usize, chip: u16) -> bool {
     data.get(offset..)
-        .is_some_and(|b| b.len() >= 24 && b[0] == 0xe9 && b[12..14] == [9, 0])
+        .is_some_and(|b| b.len() >= 24 && b[0] == 0xe9 && b[12..14] == chip.to_le_bytes())
 }
-fn factory(data: &[u8], cap: usize) -> bool {
-    if !header(data, 0) {
+// ESP-IDF extended header and esptool v5.7.0 cmds._verify_image_compatibility.
+fn revision_matches(data: &[u8], offset: usize, chip: u16, revision: Option<u32>) -> bool {
+    let Some(rev) = revision else { return true };
+    let legacy = data[offset + 14] as u32;
+    let min = u16::from_le_bytes([data[offset + 15], data[offset + 16]]) as u32;
+    let max = u16::from_le_bytes([data[offset + 17], data[offset + 18]]) as u32;
+    if max == 0 || (max == 65535 && min == 0 && legacy != 0) {
+        let actual = if chip == 5 { rev % 100 } else { rev / 100 };
+        actual >= legacy
+    } else {
+        (min..=max).contains(&rev)
+    }
+}
+pub(crate) fn factory(
+    data: &[u8],
+    cap: usize,
+    p: &crate::plan::Profile,
+    revision: Option<u32>,
+) -> bool {
+    if data.len() > cap
+        || !header(data, p.boot_offset, p.chip_id)
+        || !revision_matches(data, p.boot_offset, p.chip_id, revision)
+    {
         return false;
     }
-    for table in (4096..data.len()).step_by(4096) {
-        for p in data[table..data.len().min(table + 0xc00)].chunks_exact(32) {
-            if p[..2] != [0xaa, 0x50] {
+    for table in (p.boot_offset + 4096..data.len()).step_by(4096) {
+        let mut app = false;
+        for entry in data[table..data.len().min(table + 0xc00)].chunks_exact(32) {
+            if entry[..2] != [0xaa, 0x50] {
                 break;
             }
-            if p[2] != 0 {
-                continue;
-            }
-            let start = u32::from_le_bytes(p[4..8].try_into().unwrap()) as usize;
-            let size = u32::from_le_bytes(p[8..12].try_into().unwrap()) as usize;
-            if start >= table + 4096
-                && size >= 24
-                && start.checked_add(size).is_some_and(|end| end <= cap)
-                && header(data, start)
+            let start = u32::from_le_bytes(entry[4..8].try_into().unwrap()) as usize;
+            let size = u32::from_le_bytes(entry[8..12].try_into().unwrap()) as usize;
+            if size == 0
+                || start < table + 4096
+                || start.checked_add(size).is_none_or(|end| end > cap)
             {
-                return true;
+                app = false;
+                break;
             }
+            if entry[2] == 0 && size >= 24 && header(data, start, p.chip_id) {
+                if !revision_matches(data, start, p.chip_id, revision) {
+                    return false;
+                }
+                app = true;
+            }
+        }
+        if app {
+            return true;
         }
     }
     false
 }
+/// Locate the ESP-IDF partition table and bind each opt-in range to one complete
+/// application or publisher-owned filesystem partition. Reserved data never qualifies.
+pub(crate) fn upgrade_table(image: &[u8], plan: &Plan) -> Result<usize> {
+    use md5::Md5;
+    let mut found = None;
+    for offset in (4096..image.len()).step_by(4096) {
+        let Some(table) = image.get(offset..offset + 4096) else {
+            break;
+        };
+        if !table.starts_with(&[0xaa, 0x50]) {
+            continue;
+        }
+        let mut entries = Vec::new();
+        let mut valid = false;
+        for (i, entry) in table[..0xc00].chunks_exact(32).enumerate() {
+            if entry.starts_with(&[0xeb, 0xeb]) {
+                valid = Md5::digest(&table[..i * 32])[..] == entry[16..];
+                break;
+            }
+            if !entry.starts_with(&[0xaa, 0x50]) {
+                break;
+            }
+            let start = u32::from_le_bytes(entry[4..8].try_into()?) as usize;
+            let len = u32::from_le_bytes(entry[8..12].try_into()?) as usize;
+            let end = start.checked_add(len).context("partition overflow")?;
+            if start < offset + 4096
+                || len == 0
+                || entries.iter().any(|&(a, b, _)| start < b && end > a)
+            {
+                break;
+            }
+            let eligible = entry[2] == 0 || (entry[2] == 1 && entry[3] >= 0x80);
+            entries.push((start, end, eligible));
+        }
+        if valid
+            && plan
+                .ranges
+                .iter()
+                .all(|r| entries.contains(&(r.offset, r.offset + r.length, true)))
+        {
+            ensure!(found.is_none(), "ambiguous upgrade partition table");
+            found = Some(offset);
+        }
+    }
+    found.context("upgrade ranges must match complete application or asset partitions in a checksummed ESP-IDF partition table")
+}
 pub(crate) fn validate(image: &[u8], p: &Plan) -> Result<()> {
+    let board = profile(&p.target)?;
     ensure!(
         image.len() == p.size_bytes
             && hex::encode(Sha256::digest(image)) == p.sha256
-            && factory(image, profile(&p.target)?.layout_bytes),
-        "BIN size, SHA-256 or factory layout mismatch"
+            && factory(image, board.layout_bytes, &board, None),
+        error::IMAGE.failure()
     );
     Ok(())
 }
@@ -84,6 +159,9 @@ pub fn prepare(image: &[u8], p: &Plan, jobs: usize) -> Result<Vec<Chunk>> {
         image.len() == p.size_bytes && (1..=16).contains(&jobs),
         "invalid preparation parameters"
     );
+    if p.ranges.is_empty() {
+        return Ok(Vec::new());
+    }
     let parts: Vec<_> = p
         .ranges
         .iter()

@@ -9,7 +9,7 @@ use mcu_esptool::{
 use serde_json::json;
 use std::{path::PathBuf, time::Instant};
 #[derive(Parser)]
-#[command(version, about = "Native ESP32-S3 factory image programmer")]
+#[command(version, about = "Native ESP factory image programmer")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -25,7 +25,7 @@ enum Command {
         #[arg(long, default_value_t = 4)]
         jobs: usize,
     },
-    /// Check the selected physical ESP32-S3 and flash capacity, then reset it.
+    /// Check the selected ESP chip and flash capacity, then reset it.
     Probe {
         #[arg(long)]
         target: String,
@@ -108,7 +108,7 @@ fn main() -> Result<()> {
             json!({"writeBytes":p.write_bytes(),"compressedBytes":chunks.iter().map(|c|c.compressed_bytes()).sum::<usize>(),"chunks":chunks.len(),"jobs":jobs,"elapsedMs":at.elapsed().as_secs_f64()*1000.})
         }
         Command::Probe { target, port } => {
-            json!({"status":"identified","chip":"ESP32-S3","capacityBytes":execute::probe(&port,&target)?})
+            json!({"status":"identified","chip":mcu_esptool::plan::chip_name(&target)?,"capacityBytes":execute::probe(&port,&target)?})
         }
         cmd => {
             let (d, op, write_block_bytes) = match cmd {

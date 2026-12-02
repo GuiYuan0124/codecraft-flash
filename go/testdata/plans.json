@@ -162,6 +162,104 @@
         "blockBytes": 768
       },
       "ok": false
+    },
+    {
+      "name": "full defaults with publisher upgrade ranges",
+      "patch": {
+        "upgradeRanges": [
+          {
+            "offset": 65536,
+            "length": 4096
+          },
+          {
+            "offset": 73728,
+            "length": 8192
+          }
+        ]
+      },
+      "ok": true,
+      "bytes": 12482033
+    },
+    {
+      "name": "quick upgrade requires publisher ranges",
+      "patch": {
+        "writePolicy": "quick-upgrade"
+      },
+      "ok": false
+    },
+    {
+      "name": "quick upgrade preflights independent partitions",
+      "patch": {
+        "writePolicy": "quick-upgrade",
+        "upgradeRanges": [
+          {
+            "offset": 65536,
+            "length": 4096
+          },
+          {
+            "offset": 73728,
+            "length": 8192
+          }
+        ]
+      },
+      "ok": true,
+      "bytes": 12288
+    },
+    {
+      "name": "quick upgrade rejects manual write ranges",
+      "patch": {
+        "writePolicy": "quick-upgrade",
+        "upgradeRanges": [
+          {
+            "offset": 65536,
+            "length": 4096
+          },
+          {
+            "offset": 73728,
+            "length": 8192
+          }
+        ],
+        "ranges": [
+          {
+            "offset": 65536,
+            "length": 4096
+          },
+          {
+            "offset": 73728,
+            "length": 8192
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "name": "reject overlapping upgrade ranges even in full mode",
+      "patch": {
+        "upgradeRanges": [
+          {
+            "offset": 65536,
+            "length": 4096
+          },
+          {
+            "offset": 65536,
+            "length": 4096
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "name": "upgrade may not erase a partial final sector",
+      "patch": {
+        "writePolicy": "quick-upgrade",
+        "upgradeRanges": [
+          {
+            "offset": 65536,
+            "length": 4097
+          }
+        ]
+      },
+      "ok": false
     }
   ]
 }

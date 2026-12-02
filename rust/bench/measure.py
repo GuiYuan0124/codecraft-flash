@@ -16,11 +16,7 @@ def measure(command):
     )
     elapsed_ms = (time.perf_counter_ns() - start) / 1_000_000
     rss = int(re.search(r"(\d+)\s+maximum resident set size", run.stderr)[1])
-    try:
-        compressed_bytes = json.loads(run.stdout)["compressedBytes"]
-    except (ValueError, TypeError):
-        # The legacy Go test executable prints the size on its own line.
-        compressed_bytes = int(re.search(r"(?m)^(\d+)$", run.stdout)[0])
+    compressed_bytes = json.loads(run.stdout)["compressedBytes"]
     return {
         "elapsedMs": elapsed_ms,
         "peakRssMiB": rss / 1048576,

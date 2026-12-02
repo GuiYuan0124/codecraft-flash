@@ -5,6 +5,8 @@ export default [
     "source": "devices/respeaker-lite/targets/target.json",
     "driver": "esp-rom",
     "chip": "ESP32-S3",
+    "chipId": 9,
+    "bootOffset": 0,
     "format": "esp32s3-factory-bin",
     "layoutBytes": 8388608,
     "physicalBytes": 8388608,
@@ -13,6 +15,7 @@ export default [
     "transport": "web-serial",
     "bauds": [
       115200,
+      230400,
       460800,
       921600
     ],
@@ -23,6 +26,8 @@ export default [
     "source": "devices/reterminal-e1001/targets/target.json",
     "driver": "esp-rom",
     "chip": "ESP32-S3",
+    "chipId": 9,
+    "bootOffset": 0,
     "format": "esp32s3-factory-bin",
     "layoutBytes": 33554432,
     "physicalBytes": 33554432,
@@ -33,6 +38,7 @@ export default [
     "transport": "web-serial",
     "bauds": [
       115200,
+      230400,
       460800,
       921600
     ],
@@ -43,6 +49,8 @@ export default [
     "source": "devices/reterminal-e1002/targets/target.json",
     "driver": "esp-rom",
     "chip": "ESP32-S3",
+    "chipId": 9,
+    "bootOffset": 0,
     "format": "esp32s3-factory-bin",
     "layoutBytes": 33554432,
     "physicalBytes": 33554432,
@@ -53,6 +61,7 @@ export default [
     "transport": "web-serial",
     "bauds": [
       115200,
+      230400,
       460800,
       921600
     ],
@@ -63,6 +72,8 @@ export default [
     "source": "devices/reterminal-sticky/targets/target.json",
     "driver": "esp-rom",
     "chip": "ESP32-S3",
+    "chipId": 9,
+    "bootOffset": 0,
     "format": "esp32s3-factory-bin",
     "layoutBytes": 16777216,
     "physicalBytes": 33554432,
@@ -73,6 +84,7 @@ export default [
     "transport": "web-serial",
     "bauds": [
       115200,
+      230400,
       460800,
       921600
     ],
@@ -83,6 +95,8 @@ export default [
     "source": "devices/sensecap-indicator/targets/target.json",
     "driver": "esp-rom",
     "chip": "ESP32-S3",
+    "chipId": 9,
+    "bootOffset": 0,
     "format": "esp32s3-factory-bin",
     "layoutBytes": 8388608,
     "physicalBytes": 8388608,
@@ -96,6 +110,7 @@ export default [
     "transport": "web-serial",
     "bauds": [
       115200,
+      230400,
       460800,
       921600
     ],
@@ -106,6 +121,8 @@ export default [
     "source": "devices/sensecap-watcher/targets/target.json",
     "driver": "esp-rom",
     "chip": "ESP32-S3",
+    "chipId": 9,
+    "bootOffset": 0,
     "format": "esp32s3-factory-bin",
     "layoutBytes": 33554432,
     "physicalBytes": 33554432,
@@ -117,6 +134,7 @@ export default [
     "transport": "watcher-bottom",
     "bauds": [
       115200,
+      230400,
       460800,
       921600,
       2000000,
@@ -133,6 +151,8 @@ export default [
     "source": "devices/wio-tracker-l2/targets/target.json",
     "driver": "esp-rom",
     "chip": "ESP32-S3",
+    "chipId": 9,
+    "bootOffset": 0,
     "format": "esp32s3-factory-bin",
     "layoutBytes": 16777216,
     "physicalBytes": 16777216,
@@ -141,6 +161,7 @@ export default [
     "transport": "web-serial",
     "bauds": [
       115200,
+      230400,
       460800,
       921600
     ],
@@ -151,6 +172,8 @@ export default [
     "source": "devices/xiao-s3-147/targets/target.json",
     "driver": "esp-rom",
     "chip": "ESP32-S3",
+    "chipId": 9,
+    "bootOffset": 0,
     "format": "esp32s3-factory-bin",
     "layoutBytes": 16777216,
     "physicalBytes": 16777216,
@@ -161,6 +184,280 @@ export default [
     "transport": "web-serial",
     "bauds": [
       115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32",
+    "chipId": 0,
+    "bootOffset": 4096,
+    "format": "esp32-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32c2",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32-C2",
+    "chipId": 12,
+    "bootOffset": 0,
+    "format": "esp32c2-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32c3",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32-C3",
+    "chipId": 5,
+    "bootOffset": 0,
+    "format": "esp32c3-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32c5",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32-C5",
+    "chipId": 23,
+    "bootOffset": 8192,
+    "format": "esp32c5-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32c6",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32-C6",
+    "chipId": 13,
+    "bootOffset": 0,
+    "format": "esp32c6-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32c61",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32-C61",
+    "chipId": 20,
+    "bootOffset": 0,
+    "format": "esp32c61-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32h2",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32-H2",
+    "chipId": 16,
+    "bootOffset": 0,
+    "format": "esp32h2-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32h21",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32-H21",
+    "chipId": 25,
+    "bootOffset": 0,
+    "format": "esp32h21-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32h4",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32-H4",
+    "chipId": 28,
+    "bootOffset": 8192,
+    "format": "esp32h4-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32p4",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32-P4",
+    "chipId": 18,
+    "bootOffset": 8192,
+    "format": "esp32p4-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32s2",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32-S2",
+    "chipId": 2,
+    "bootOffset": 4096,
+    "format": "esp32s2-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32s3",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32-S3",
+    "chipId": 9,
+    "bootOffset": 0,
+    "format": "esp32s3-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "defaultBaud": 115200
+  },
+  {
+    "id": "esp/esp32s31",
+    "source": "contracts/esp-chips.json",
+    "driver": "esp-rom",
+    "chip": "ESP32-S31",
+    "chipId": 32,
+    "bootOffset": 8192,
+    "format": "esp32s31-factory-bin",
+    "layoutBytes": 33554432,
+    "physicalBytes": null,
+    "variants": [],
+    "skus": [],
+    "transport": "web-serial",
+    "bauds": [
+      115200,
+      230400,
       460800,
       921600
     ],

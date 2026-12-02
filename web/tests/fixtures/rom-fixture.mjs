@@ -1,4 +1,5 @@
 import {Worker as NodeWorker} from 'node:worker_threads';
+import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -13,7 +14,12 @@ export class BrowserWorker {
 }
 const words=(...v)=>{const b=Buffer.alloc(v.length*4);v.forEach((n,i)=>b.writeUInt32LE(n,i*4));return b;};
 function frame(b){const a=[192];for(const v of b){if(v===192)a.push(219,220);else if(v===219)a.push(219,221);else a.push(v);}a.push(192);return Uint8Array.from(a);}
-export function device(profile,mib,corruptReadback=false,ramFault=""){
+const chipSpecs=JSON.parse(readFileSync(new URL('../../../contracts/esp-chips.json',import.meta.url)));
+export function device(profile,mib,corruptReadback=false,ramFault="",silicon=profile,revision=300,fault,security={}){
+ const spec=chipSpecs.find(c=>c.name===silicon.chip);
+ const asset=spec.key==="esp32p4" && revision<300 ? "esp32p4-rev1" : spec.key;
+ const stub=JSON.parse(readFileSync(new URL("../../../rust/stubs/"+asset+".json",import.meta.url)));
+ let ramAddress,ramExpected,ramChunks=[];
  let rejectedRam=false;
  let rx=null,parts=[],incoming=[],memory=Buffer.alloc(profile.layoutBytes),address=0,writeCount=0;
  let pendingRead=null,seq=0;
@@ -26,17 +32,34 @@ export function device(profile,mib,corruptReadback=false,ramFault=""){
      const n=b.readUInt32LE(0);assert.equal(n,pendingRead.pos);
      readNext();return;
    }
-   const op=b[1],body=b.subarray(8);let val=0,payload=Buffer.alloc(0);
+   const op=b[1],body=b.subarray(8);
+   fault?.(op,body);
+   let val=0,payload=Buffer.alloc(0);
    if(op===7 && ramFault && !rejectedRam){
      rejectedRam=true;
      respond(Buffer.concat([Buffer.from([1,op,4,0]),words(0),Buffer.from([1,7,0,0])]));
      return;
    }
    switch(op){
-   case 0x14:payload=words(0,0,0,9,0);break;
+   case 0x14:
+     assert.notEqual(spec.id,0,"classic ROM has no security-info opcode");
+     payload=spec.id===2 ? words(0,0,0) : words(security.flags??0,security.crypt??0,0,spec.id,0);break;
+   case 5:
+     ramAddress=body.readUInt32LE(12);
+     assert.ok(ramAddress===stub.text_start || ramAddress===stub.data_start,"wrong stub RAM address");
+     ramExpected=Buffer.from(ramAddress===stub.text_start ? stub.text : stub.data,"base64");
+     assert.equal(body.readUInt32LE(),ramExpected.length);ramChunks=[];break;
+   case 7:
+     ramChunks.push(body.subarray(16));
+     if(Buffer.concat(ramChunks).length===ramExpected.length)assert.deepEqual(Buffer.concat(ramChunks),ramExpected);
+     break;
+   case 6:assert.equal(body.readUInt32LE(4),stub.entry);break;
    case 0x0a:
      if(body.readUInt32LE(0)===0x60007044 && rejectedRam && ramFault==="swap-after-reject")val=1;
-     if(body.readUInt32LE(0)===0x60002058)val=(Math.log2(mib*1048576)<<16)|0x40ef;
+     if(spec.id===12 && body.readUInt32LE(0)===0x60008844)val=revision===0?0:(1<<20);
+     if(body.readUInt32LE(0)===0x40001000)val=spec.id===0?0xf01d83:spec.id===2?0x7c6:0;
+     if(body.readUInt32LE(0)===0x5012d04c)val=(Math.floor(revision/100)<<4)|(revision%100);
+     if(body.readUInt32LE(0)===spec.spiBase+spec.w0)val=(Math.log2(mib*1048576)<<16)|0x40ef;
      break;
    case 0x10:address=body.readUInt32LE(12);parts=[];seq=0;writeCount++;break;
    case 0x11:

@@ -1,18 +1,19 @@
+import {invalidManifest} from './errors.js';
 import {resolveDeploymentTarget, espProfile} from './targets.js';
 import {buildPlan, type Manifest} from './plan.js';
 
 // Accept either the SDK manifest or the MCU deployment block produced by the publisher.
 export function parseDeployment(input: unknown): Manifest {
-  if (!input || typeof input !== 'object') throw Error('Expected a JSON object');
+  if (!input || typeof input !== 'object') throw invalidManifest('Expected a JSON object');
   const value = input as Record<string, any>;
   if (value.kind === 'firmware-release') {
     const profile = espProfile(value.target);
     const layout = value.layout;
-    if (![1,2].includes(value.schema_version) || value.purpose !== 'factory' || value.format !== 'bin' ||
-        layout?.chip !== 'esp32s3' || layout.format !== 'bin' || layout.purpose !== 'factory' ||
-        layout.address_space !== 'flash' || layout.base_address !== 0 || layout.flash_capacity !== profile.layoutBytes ||
+    if (!layout || !value.image || typeof value.image !== 'object' || ![1,2].includes(value.schema_version) || value.purpose !== 'factory' || value.format !== 'bin' ||
+        layout?.chip !== profile.format.replace('-factory-bin','') || layout.format !== 'bin' || layout.purpose !== 'factory' ||
+        layout.address_space !== 'flash' || layout.base_address !== 0 || (profile.id.startsWith("esp/") ? !Number.isSafeInteger(layout.flash_capacity) || layout.flash_capacity < value.image?.size || layout.flash_capacity > profile.layoutBytes : layout.flash_capacity !== profile.layoutBytes) ||
         layout.write_range?.start !== 0 || layout.write_range.end !== value.image?.size)
-      throw Error('Release layout conflicts with the MCU profile');
+      throw invalidManifest('Release layout conflicts with the MCU profile');
     const m: Manifest = {version:1,target:profile.id,format:profile.format,
       ...(value.variant != null ? {variant:value.variant} : {}),
       address:layout.base_address,sizeBytes:value.image.size,sha256:value.image.sha256,
@@ -21,20 +22,20 @@ export function parseDeployment(input: unknown): Manifest {
   }
   if ('version' in value && 'target' in value) { buildPlan(value); return value as Manifest; }
   const blocks = value.deployment?.blocks ?? (value.type === 'flash-firmware' ? [value] : []);
-  if (!Array.isArray(blocks)) throw Error('Expected deployment.blocks');
+  if (!Array.isArray(blocks)) throw invalidManifest('Expected deployment.blocks');
   const candidates = blocks.filter(b => b?.type === 'flash-firmware');
-  if (candidates.length !== 1) throw Error('Exactly one flash-firmware block is required');
+  if (candidates.length !== 1) throw invalidManifest('Exactly one flash-firmware block is required');
   const c = candidates[0].config;
   if (!c || c.flash_mode !== 'bin' ||
       (c.muse_gadget !== undefined && c.muse_gadget !== false) || (c.full_flash !== undefined && c.full_flash !== false) ||
       c.flash_address !== '0x0' || typeof c.firmware_size !== 'string' || !/^[1-9]\d*$/.test(c.firmware_size))
-    throw Error('Expected an ESP factory BIN at 0x0 with touched-sector erase');
-  if (!['full_image','selected_ranges'].includes(c.write_policy) || c.erase_policy !== undefined && c.erase_policy !== 'touched_sectors') throw Error('Unsupported deployment policy');
+    throw invalidManifest('Expected an ESP factory BIN at 0x0 with touched-sector erase');
+  if (!['full_image','selected_ranges','quick_upgrade'].includes(c.write_policy) || c.erase_policy !== undefined && c.erase_policy !== 'touched_sectors') throw invalidManifest('Unsupported deployment policy');
   const profile = resolveDeploymentTarget(c.mcu_target,c.device_id);
   const m: Manifest = {version:1,target:profile.id,format:profile.format, ...(c.mcu_variant !== undefined ? {variant:c.mcu_variant} : {}),address:0,
     sizeBytes:Number(c.firmware_size),sha256:c.firmware_sha256,baud:c.flash_baud_rate,erasePolicy:'touched-sectors',
-    writePolicy:c.write_policy === 'full_image' ? 'full-image' : 'selected-ranges'};
-  for (const [external,internal] of Object.entries({flash_ranges:'ranges',flash_range_bytes:'rangeBytes',flash_block_bytes:'blockBytes',flash_max_retries:'maxRetries',precheck_fields:'precheck_fields',post_flash_config:'post_flash_config'})) {
+    writePolicy:c.write_policy === 'full_image' ? 'full-image' : c.write_policy === 'quick_upgrade' ? 'quick-upgrade' : 'selected-ranges'};
+  for (const [external,internal] of Object.entries({flash_ranges:'ranges',flash_upgrade_ranges:'upgradeRanges',flash_range_bytes:'rangeBytes',flash_block_bytes:'blockBytes',flash_max_retries:'maxRetries',precheck_fields:'precheck_fields',post_flash_config:'post_flash_config'})) {
     if (c[external] !== undefined) Object.assign(m,{[internal]:c[external]});
   }
   buildPlan(m); return m;

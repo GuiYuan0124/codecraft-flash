@@ -2,7 +2,7 @@
 
 [简体中文](README.zh_CN.md) · [Usage guide](docs/usage/README.md) · [Benchmarks](docs/benchmarks/README.md)
 
-Flash an ESP32-S3 factory image from a Go CLI or a Chrome page. Both clients run the same Rust engine, check the image against its manifest and verify the device's MD5 before resetting the board.
+Flash a merged ESP firmware image from a Go CLI or a Chrome page. Both clients run the same Rust engine, check the image against its manifest and verify the device's MD5 before resetting the board.
 
 ## Performance against stock flashers
 
@@ -31,8 +31,8 @@ On the 12,482,033-byte Watcher image at 3 Mbaud, median full-flash time across t
 The Go SDK includes native cores for macOS and Linux on arm64 and amd64. Native flashing requires cgo and a C compiler. Linux also needs the libudev development files. Install the TypeScript package from the GitHub Release.
 
 ```sh
-go get github.com/Seeed-Solution/codecraft-flash/go@main
-npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
+go get github.com/Seeed-Solution/codecraft-flash/go@v0.2.0
+npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.2.0/seeed-studio-codecraft-flash-0.2.0.tgz
 ```
 
 ## Quick start
@@ -56,7 +56,16 @@ The [usage guide](docs/usage/README.md) covers the browser test page, installati
 
 ## Device coverage
 
-The [catalog](go/targets.json) contains eight ESP32-S3 board profiles. Wio Tracker L2 and SenseCAP Watcher were tested on physical hardware. All eight profiles passed simulated ROM write and verify tests. Watcher uses the bottom USB-C ESP interface. SenseCAP Indicator requires an explicit `dx` or `gx` variant. The SDK accepts unsigned, unencrypted merged factory images. Application configuration depends on the firmware's own protocol support.
+The SDK provides 13 generic chip targets and eight named ESP32-S3 board profiles. Select the named board when available. For a generic board, select the exact chip (for example `esp/esp32c3`) and its unsigned, unencrypted merged NOR image. The core checks ROM identity, partition layout and physical flash size before writing. Board USB wiring and reliable baud rates require board-specific testing.
+
+| Chip targets | Go and Web adapter | Physical acceptance |
+| --- | --- | --- |
+| ESP32-S3 | Implemented | Go and Chrome full flash on Sticky, Watcher, L2 and E1001. [Quick upgrade and reader-state recovery on Sticky](docs/benchmarks/sticky-esp-family-regression.json). |
+| ESP32, ESP32-C2/C3/C5/C6/C61 | Implemented | Pending for these chips |
+| ESP32-H2/H21/H4, ESP32-P4, ESP32-S2/S31 | Implemented | Pending for these chips |
+
+All 13 generic targets passed a simulated ROM write, device MD5 and byte readback using the WebAssembly core. P4 selects the stub by silicon revision. The pinned C2 stub supports revisions after ECO0. A detected C2 ECO0 requires a ROM-only tool. See the [target catalog](go/targets.json) and [physical measurements](docs/benchmarks/README.md). Watcher uses its bottom USB-C ESP interface. SenseCAP Indicator requires an explicit `dx` or `gx` variant. Application configuration requires the firmware's own protocol support.
+
 
 [Manifest schema](contracts/manifest-v1.schema.json) · [Example deployment](examples/typed-form-deployment.json) · [Rust CLI](rust/README.md) · [Espressif stub attribution](go/assets/PROVENANCE.md)
 

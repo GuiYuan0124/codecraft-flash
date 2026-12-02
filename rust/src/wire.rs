@@ -1,4 +1,5 @@
 //! SLIP transport with bounded reads and CH342F transmit pacing.
+use crate::error;
 use crate::plan::Profile;
 use anyhow::{anyhow, bail, ensure, Context, Result};
 #[cfg(all(test, unix))]
@@ -35,6 +36,7 @@ pub(crate) struct Session {
     pub(crate) usb: (u16, u16),
     pub(crate) watcher: bool,
     pub(crate) stub: bool,
+    pub(crate) silicon_id: u16,
     pub(crate) conservative: bool,
     buffer: [u8; 4096],
     pos: usize,
@@ -50,6 +52,7 @@ impl Session {
             usb,
             watcher: profile.transport == "watcher-bottom",
             stub: false,
+            silicon_id: 0,
             conservative: false,
             buffer: [0; 4096],
             pos: 0,
@@ -115,7 +118,7 @@ impl Session {
         let mut payload = Vec::new();
         let (mut started, mut escape) = (false, false);
         loop {
-            ensure!(Instant::now() < until, "serial reply timed out");
+            ensure!(Instant::now() < until, error::TIMEOUT.failure());
             if self.pos == self.end {
                 crate::monitor::poll()?;
                 match self.port.read(&mut self.buffer) {
@@ -133,7 +136,7 @@ impl Session {
                 let b = self.buffer[self.pos];
                 self.pos += 1;
                 if b == 0xc0 {
-                    ensure!(!escape, "truncated SLIP escape");
+                    ensure!(!escape, error::PROTOCOL.failure());
                     if started && !payload.is_empty() {
                         return Ok(payload);
                     }
@@ -147,7 +150,7 @@ impl Session {
                     payload.push(match b {
                         0xdc => 0xc0,
                         0xdd => 0xdb,
-                        _ => bail!("invalid SLIP escape"),
+                        _ => bail!(error::PROTOCOL.failure()),
                     });
                     escape = false;
                 } else if b == 0xdb {
@@ -155,7 +158,7 @@ impl Session {
                 } else {
                     payload.push(b);
                 }
-                ensure!(payload.len() <= 131100, "oversize response");
+                ensure!(payload.len() <= 131100, error::PROTOCOL.failure());
             }
         }
     }
@@ -212,6 +215,7 @@ impl Session {
             for _ in 0..3 {
                 match self.cmd(8, &sync, 0, Duration::from_millis(300)) {
                     Ok(_) => return Ok(()),
+                    Err(e) if error::cancelled(&e) => return Err(e),
                     Err(e) => last = e,
                 }
             }
@@ -237,16 +241,17 @@ impl std::fmt::Display for RamChecksum {
 }
 impl std::error::Error for RamChecksum {}
 fn parse_reply(op: u8, reply: &[u8], stub: bool) -> Result<(u32, Vec<u8>)> {
-    ensure!(reply.len() >= 8, "short reply");
+    ensure!(reply.len() >= 8, error::PROTOCOL.failure());
     let n = u16::from_le_bytes([reply[2], reply[3]]) as usize;
     let payload = match op {
+        0x14 if !stub && matches!(n, 14 | 16) => 12,
         0x14 => 20,
         0x13 => 16,
         _ => 0,
     };
     ensure!(
         reply.len() == n + 8 && (n == payload + 2 || (!stub && n == payload + 4)),
-        "invalid ESP reply size for opcode {op:#04x}"
+        error::PROTOCOL.failure()
     );
     if !stub && op == 7 && reply[8..10] == [1, 7] {
         return Err(RamChecksum.into());
@@ -254,12 +259,15 @@ fn parse_reply(op: u8, reply: &[u8], stub: bool) -> Result<(u32, Vec<u8>)> {
     if stub && op == 0x11 && reply[8 + payload..] == [0xc1, 0x00] {
         return Err(RejectedChecksum.into());
     }
-    ensure!(
-        reply[8 + payload] == 0,
-        "device rejected opcode {op:#04x}, status {:02x}/{:02x}",
-        reply[8 + payload],
-        reply[9 + payload]
-    );
+    if reply[8 + payload] != 0 {
+        let mut failure = error::REJECTED.failure();
+        failure.message = format!(
+            "Device rejected opcode {op:#04x}, status {:02x}/{:02x}",
+            reply[8 + payload],
+            reply[9 + payload]
+        );
+        return Err(failure.into());
+    }
     Ok((
         u32::from_le_bytes(reply[4..8].try_into()?),
         reply[8..8 + payload].to_vec(),

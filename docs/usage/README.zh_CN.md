@@ -35,6 +35,8 @@ export PORT=/dev/cu.YOUR_CONFIRMED_PORT
 
 在 Chrome 中粘贴完整部署 JSON 或 SDK 清单，选取对应 BIN，点击「全量烧录」。只有 BIN 时，可以在页面选择板型并生成清单。高级模式支持修改波特率、块大小、重试次数，或选择局部 Flash 区间。区间偏移与原始 BIN 中的偏移相同。起点须按 4 KiB 对齐，终点如果不是文件末尾也须对齐。[清单格式](../../contracts/manifest-v1.schema.json)
 
+所有已支持的 ESP 板型均可选择 115200、230400、460800 和 921600 baud。Watcher 底部 ESP 接口另有 2000000 和 3000000 两档。粘贴清单后选中清单指定的速率。使用本地 BIN 时，选板即可查看默认速率和其他可选档位。[乐鑫官方烧录页面](https://espressif.github.io/esptool-js/)
+
 ## 校验、日志与配置
 
 ```sh
@@ -52,7 +54,7 @@ export PORT=/dev/cu.YOUR_CONFIRMED_PORT
 通过 GitHub Release 安装 TypeScript 包。在用户点击事件中调用串口选择器，将 `core-worker.js` 和 `core.wasm` 放在同一目录，可用 `workerURL` 指定 Worker 地址。
 
 ```sh
-npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
+npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.2.0/seeed-studio-codecraft-flash-0.2.0.tgz
 ```
 
 ```ts
@@ -72,11 +74,11 @@ async function program(deployment: unknown, file: File) {
 
 ## 接入 Go
 
-使用 `@main` 安装 `Seeed-Solution` 下的 Go 模块，Go 会将解析出的版本写入应用的 `go.mod`。历史标签 v0.1.0 声明的是迁移前的模块路径。macOS 和 Linux 的 arm64、amd64 原生静态库已随模块提供。启用 cgo 并安装 C 编译器。Debian/Ubuntu 还需要 `libudev-dev`。
+安装 `Seeed-Solution` 下的 Go 模块 v0.2.0。macOS 和 Linux 的 arm64、amd64 原生静态库已随模块提供。启用 cgo 并安装 C 编译器。Debian/Ubuntu 还需要 `libudev-dev`。
 
 ```sh
-go get github.com/Seeed-Solution/codecraft-flash/go@main
-go install github.com/Seeed-Solution/codecraft-flash/go/cmd/codecraft-flash@main
+go get github.com/Seeed-Solution/codecraft-flash/go@v0.2.0
+go install github.com/Seeed-Solution/codecraft-flash/go/cmd/codecraft-flash@v0.2.0
 ```
 
 ```go
@@ -102,3 +104,49 @@ func program(ctx context.Context, port string, deployment []byte, image io.Reade
 ```
 
 Go 的硬件操作需要启用 cgo。[支持的设备配置](../../go/targets.json) · [带类型参数的部署示例](../../examples/typed-form-deployment.json) · [复现性能测试](../benchmarks/README.zh_CN.md)
+
+### 快速升级
+
+安装时使用默认的 `writePolicy: "full-image"`。发布者可以另行声明 `upgradeRanges`，按地址顺序列出完整程序分区或只读资源分区的 `{offset,length}`，起点和长度均按扇区对齐。Hub 部署块使用字段 `flash_upgrade_ranges`。NVS、用户文件和运行时管理的存储留在清单之外。整份 BIN 的 SHA-256 绑定每段内容。
+
+在测试页选择 **高级模式 → 快速升级**，或在 Go FlashNative、Web flash 中设置 `writePolicy` 为 `quick-upgrade`。Rust 内核先核对设备与镜像的分区表，再用设备 MD5 比对声明的各段，写入有变化的分区，并在复位前校验。回执提供实际写入量 `programmedBytes`、相同跳过量 `skippedBytes`、镜像内清单以外的保留量 `preservedBytes`、跳过区间 `skippedRanges` 和比对耗时 `compareMs`。变更分区布局需另选安装模式。快速升级会原地写入分区。
+
+### 通用 ESP 开发板
+
+可以选择具体板型或 13 个通用芯片目标。例如用 `codecraft-flash describe --target esp/esp32c3 firmware.bin` 生成 C3 合并固件的目标、格式、大小和 SHA-256。经典 ESP32 的目标为 `esp/esp32`。通用目标接受基址为零、最大 32 MiB 的合并文件。文件内的 bootloader 偏移由芯片决定，实际可写容量在烧录前通过 JEDEC 检查。Go 使用 Rust 内核的 FlashNative，Web 使用 flash。板型接线与真机覆盖见[支持清单](../../README.zh_CN.md)。
+
+## 处理烧录错误
+
+Go 的 Rust 烧录、校验、识别和配置接口返回 `*flash.FlashError`。Web 的 `flash`、`verify` 和 `configure` 抛出 SDK 导出的 `FlashError`。调用方按 `code` 和 `stage` 处理。可选的 `address` 是字节偏移，零也是有效地址。校验失败后如果复位也失败，`cleanup` 单独记录复位错误。
+
+| 错误码 | 调用方处理 |
+| --- | --- |
+| `chip.mismatch` | 提示选择与当前芯片匹配的目标。 |
+| `image.invalid` | 核对固件文件和部署清单。 |
+| `transport.io`、`transport.timeout` | 检查串口连接，结合阶段和偏移定位中断点。 |
+| `verify.md5_mismatch` | 将对应 Flash 区间标记为校验失败。 |
+| `config.persistence_failed`、`config.readback_mismatch` | 单独展示配置失败，保留已完成的固件烧录结果。 |
+| `operation.cancelled` | Go 可继续使用 `errors.Is(err, context.Canceled)`。Web 可从 `cause` 取得取消原因。 |
+
+```go
+var failure *flash.FlashError
+if errors.As(err, &failure) && failure.Code == "verify.md5_mismatch" {
+    log.Printf("校验失败，阶段 %s，原因 %s", failure.Stage, failure.Message)
+}
+```
+
+```ts
+import { flash, FlashError } from '@seeed-studio/codecraft-flash';
+
+try {
+  await flash(port, manifest, bytes);
+} catch (error) {
+  if (error instanceof FlashError && error.code === 'chip.mismatch') {
+    showTargetPicker();
+  } else {
+    throw error;
+  }
+}
+```
+
+终止日志的 `code` 为 `operation.failed` 或 `operation.cancelled`，`failureCode` 给出具体原因。离线计划使用同一错误类型。无效清单返回 `manifest.invalid`，无效固件返回 `image.invalid`，阶段均为 `prepare`。原生和 WASM 的 ABI 成功时返回 `result`，失败时返回结构化 `failure`。

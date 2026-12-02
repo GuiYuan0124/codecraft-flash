@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-02",
+  "target": "esp-idf/reterminal-sticky",
+  "hardwareRevision": null,
+  "hubAppId": 13668,
+  "host": "macOS arm64",
+  "chrome": "158.0.8127.89",
+  "imageBytes": 16777216,
+  "baud": 921600,
+  "writeBlockBytes": 16384,
+  "writePolicy": "quick-upgrade",
+  "timing": "Go CLI process start to exit. Chrome flash button click to verified page result. Reader boot and status query measured separately.",
+  "sequence": [
+    "Hub 0.3.3",
+    "T0.01 test image with edited application descriptor and boot banner",
+    "Hub 0.3.3"
+  ],
+  "runs": [
+    {
+      "host": "Go CLI",
+      "wallMs": 29883.269,
+      "backend": "rust-native-esp32s3",
+      "status": "verified",
+      "sha256": "78ec516cbdb1ca5162b7eb9f05f033db865aba7991c72d2dc1524210d9f424f3",
+      "programmedBytes": 1572864,
+      "skippedBytes": 14614528,
+      "preservedBytes": 589824,
+      "compressedBytes": 423919,
+      "elapsedMs": 29345.978334000003,
+      "compareMs": 18329.008959,
+      "writeMs": 7918.644125,
+      "verifyMs": 1809.729667,
+      "retries": 0,
+      "connectionRetries": 0,
+      "readbackRetries": 0,
+      "digests": [
+        {
+          "offset": 65536,
+          "length": 1572864,
+          "md5": "063da453a740b320d9aaa48956db2f66"
+        },
+        {
+          "offset": 2162688,
+          "length": 14614528,
+          "md5": "5724305fc919114491fa2380ff822e30"
+        }
+      ],
+      "skippedRanges": [
+        {
+          "offset": 2162688,
+          "length": 14614528,
+          "md5": "5724305fc919114491fa2380ff822e30"
+        }
+      ]
+    },
+    {
+      "host": "Chrome WASM",
+      "wallMs": 30690.1,
+      "backend": "rust-wasm-esp32s3",
+      "status": "verified",
+      "sha256": "65b71cdbfd2b465f661dc058b958bd0ac6e669949da3a6631d62ef4a3130664f",
+      "programmedBytes": 1572864,
+      "skippedBytes": 14614528,
+      "preservedBytes": 589824,
+      "compressedBytes": 423916,
+      "elapsedMs": 30628.699999999997,
+      "compareMs": 18366.299999,
+      "writeMs": 7952.399999,
+      "verifyMs": 1833.4,
+      "retries": 0,
+      "connectionRetries": 0,
+      "readbackRetries": 0,
+      "digests": [
+        {
+          "length": 1572864,
+          "md5": "547d95a805ad96cd7241d5c9f2d4a9c1",
+          "offset": 65536
+        },
+        {
+          "length": 14614528,
+          "md5": "5724305fc919114491fa2380ff822e30",
+          "offset": 2162688
+        }
+      ],
+      "skippedRanges": [
+        {
+          "length": 14614528,
+          "md5": "5724305fc919114491fa2380ff822e30",
+          "offset": 2162688
+        }
+      ]
+    }
+  ],
+  "readerStateBeforeAndAfterBothResets": {
+    "book": "/library/book.txt",
+    "bookIndex": 0,
+    "offset": 368,
+    "nextOffset": 620,
+    "bookBytes": 711295,
+    "font": 28,
+    "sdMounted": false
+  }
+}

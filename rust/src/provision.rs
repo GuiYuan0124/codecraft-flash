@@ -1,4 +1,5 @@
 //! Identity-bound application configuration, shared by both SDK bindings.
+use crate::error;
 use crate::{
     host,
     plan::{profile, Plan, Provision},
@@ -54,7 +55,7 @@ fn exchange(
         req["values"] = json!(v);
     }
     let mut raw = serde_json::to_vec(&req)?;
-    ensure!(raw.len() <= 8192, "configuration exceeds limit");
+    ensure!(raw.len() <= 8192, error::CONFIG_INPUT.failure());
     raw.push(b'\n');
     port.write_all(&raw)?;
     let end = Instant::now() + Duration::from_secs(5);
@@ -73,21 +74,21 @@ fn exchange(
             buf.drain(..=newline);
             if let Ok(v) = reply {
                 if v["id"] == id {
-                    ensure!(v["ok"] == true, "device rejected {op}");
+                    ensure!(v["ok"] == true, error::REJECTED.failure());
                     return Ok(v);
                 }
             }
         }
-        ensure!(buf.len() <= 32768, "configuration response exceeds limit");
+        ensure!(buf.len() <= 32768, error::PROTOCOL.failure());
     }
-    bail!("{op} timed out")
+    bail!(error::TIMEOUT.failure())
 }
 fn identity(v: &Value, s: &Provision) -> Result<String> {
     ensure!(
         v["app_id"] == s.app_id
             && v["protocol"] == s.protocol
             && v["schema_version"] == s.schema_version,
-        "running application identity mismatch"
+        error::CONFIG_ID.failure()
     );
     Ok(v["boot_id"].as_str().unwrap_or("").to_owned())
 }
@@ -101,26 +102,23 @@ pub(crate) fn configure(
     let s = plan
         .config
         .as_ref()
-        .context("firmware has no declared configuration protocol")?;
+        .with_context(|| error::CONFIG_INPUT.failure())?;
     ensure!(
         (16..=64).contains(&nonce.len())
             && nonce.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'),
-        "invalid request nonce"
+        error::CONFIG_INPUT.failure()
     );
-    let typed = values(plan, input)?;
+    let typed = values(plan, input).with_context(|| error::CONFIG_INPUT.failure())?;
     let profile = profile(plan.target())?;
     crate::diagnostics::stage("connect", "Open the application serial port");
     let (mut port, usb) = host::open(path, &profile, s.baud_rate)?;
     let info = exchange(&mut port, &format!("{nonce}-1"), "config.info", None)?;
     let first = identity(&info, s)?;
     if reboot {
-        ensure!(!first.is_empty(), "application lacks boot identity");
+        ensure!(!first.is_empty(), error::CONFIG_ID.failure());
     }
     let ack = exchange(&mut port, &format!("{nonce}-2"), "config.set", Some(&typed))?;
-    ensure!(
-        ack["saved"] == true,
-        "device did not confirm persistent storage"
-    );
+    ensure!(ack["saved"] == true, error::CONFIG_SAVE.failure());
     if !reboot {
         return Ok(json!({"status":"saved","fields":typed.len(),"rebootVerified":false}));
     }
@@ -131,19 +129,19 @@ pub(crate) fn configure(
     drop(port);
     std::thread::sleep(Duration::from_secs(1));
     let (mut port, next_usb) = host::open(path, &profile, s.baud_rate)?;
-    ensure!(usb == next_usb, "serial identity changed during reboot");
+    ensure!(usb == next_usb, error::IDENTITY.failure());
     let next = identity(
         &exchange(&mut port, &format!("{nonce}-3"), "config.info", None)?,
         s,
     )?;
     ensure!(
         !next.is_empty() && first != next,
-        "application reboot not observed"
+        error::CONFIG_REBOOT.failure()
     );
     let got = exchange(&mut port, &format!("{nonce}-4"), "config.get", None)?;
     ensure!(
         got["values"] == Value::Object(typed.clone()),
-        "Persistent configuration mismatch"
+        error::CONFIG_VERIFY.failure()
     );
     Ok(json!({"status":"saved","fields":typed.len(),"rebootVerified":true}))
 }

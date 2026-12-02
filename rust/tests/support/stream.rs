@@ -10,6 +10,7 @@ fn pair() -> (Session, serialport::TTYPort) {
             usb: (0, 0),
             watcher: false,
             stub: true,
+            silicon_id: 9,
             conservative: false,
             buffer: [0; 4096],
             pos: 0,
@@ -67,6 +68,7 @@ fn only_an_explicit_stub_checksum_rejection_retries_the_same_data_packet() {
     use std::io::Read;
     let (session, mut peer) = pair();
     let mut chip = Chip {
+        revision: None,
         wire: session,
         identity: (0, 0),
         capacity: 1 << 24,
@@ -147,6 +149,7 @@ fn read_stream_rejects_wrong_packet_size_and_digest() {
     ] {
         let (session, mut peer) = pair();
         let mut chip = Chip {
+            revision: None,
             wire: session,
             identity: (0, 0),
             capacity: 1 << 24,
@@ -173,6 +176,7 @@ fn checksum_retries_stop_when_the_frame_budget_is_exhausted() {
 
     let (session, mut peer) = pair();
     let mut chip = Chip {
+        revision: None,
         wire: session,
         identity: (0, 0),
         capacity: 1 << 24,

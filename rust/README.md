@@ -1,4 +1,4 @@
-# Native Rust ESP32-S3 flasher
+# Native Rust ESP flasher
 
 [简体中文](README.zh_CN.md)
 
@@ -22,12 +22,12 @@ Native flash accepts an explicit `--write-block-bytes 16384` override. Valid pac
 
 For explicit byte comparison, `flash` and `verify` accept `--readback --read-block-bytes 4096`. Allowed initial read packets are 128, 256, 512, 1024, 2048 and 4096 bytes. Watcher defaults to 512. On receive errors it reduces the packet size within the manifest retry budget. The output lists every packet size actually used.
 
-A deployment can be an SDK manifest, a CodeCraft factory release, or a Hub document with one firmware block. Full mode covers the image from zero through its last byte and verifies the device MD5. Use manifest ranges for partial writes. The last touched sector can extend beyond the last image byte. Factory SHA-256 and board layout validation precede serial I/O. The executor checks the USB bridge when the board declares one, ESP32-S3 ROM security state and physical flash capacity.
+A deployment can be an SDK manifest, a CodeCraft factory release, or a Hub document with one firmware block. Full mode covers the image from zero through its last byte and verifies the device MD5. Use manifest ranges for partial writes. The last touched sector can extend beyond the last image byte. Factory SHA-256 and board layout validation precede serial I/O. The executor checks the USB bridge when the board declares one, target ROM security state and physical flash capacity.
 
 The report distinguishes covered bytes, programmed bytes, erase-only bytes, transmitted deflate bytes, retries, device MD5 and optional byte-readback time. `elapsedMs` includes image preparation and reset. The byte comparison runs before application boot. Independent verification of an already running deployment should select immutable ranges when the application updates NVS. Range export commits a new local file only after the device digest matches.
 
 A verified C1/00 checksum rejection on FLASH_DEFL_DATA spends one retry to send the same sequence again with conservative UART pacing. The pinned stub checks this checksum before dispatching the write. Ambiguous acknowledgements require reconnect, chip identity verification and interval replay. The retry budget is shared within the interval. Results expose frameRetries and rangeReplays. [Espressif stub v2.0.0 command handler](https://github.com/espressif/esp-flasher-stub/blob/v2.0.0/src/command_handler.c)
 
-The local candidate targets unprotected ESP32-S3 factory BINs. Both [SDK entry points](../README.md) call the Rust provisioning protocol. Physical acceptance covers Watcher and L2 on macOS arm64.
+The local candidate targets unprotected ESP merged NOR BINs. Both [SDK entry points](../README.md) call the Rust provisioning protocol. Physical acceptance covers Watcher and L2 on macOS arm64.
 
 [Hardware benchmarks](../docs/benchmarks/README.md)

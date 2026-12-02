@@ -26,6 +26,7 @@ pub fn observe<T>(sink: Option<Sink>, work: impl FnOnce() -> T) -> T {
 }
 
 pub(crate) fn stage(stage: &'static str, message: &'static str) {
+    crate::error::stage(stage);
     if let Some(sink) = SINK.with_borrow(Clone::clone) {
         sink(&Diagnostic {
             level: "info",

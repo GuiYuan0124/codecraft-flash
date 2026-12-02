@@ -1,4 +1,4 @@
-# Rust 原生 ESP32-S3 烧录器
+# Rust 原生 ESP 烧录器
 
 [English](README.md)
 
@@ -22,12 +22,12 @@ rust/target/release/mcu-esptool read-flash --target esp-idf/sensecap-watcher --p
 
 要逐字节比对，可在 `flash` 或 `verify` 使用 `--readback --read-block-bytes 4096`。起始读包可选 128、256、512、1024、2048、4096 字节，Watcher 默认 512。接收出错时会按清单的重试额度缩小读包，结果列出实际采用的大小。
 
-部署 JSON 接受 SDK 清单、CodeCraft 工厂固件发布清单和包含一个固件块的 Hub 文档。全量模式从地址零覆盖整个镜像，并校验设备 MD5。局部烧录的范围由清单指定，最后一个扇区的擦除边界可能超出镜像末尾。SDK 在打开串口前检查文件 SHA-256 及板型布局，在写入前校验已声明的 USB 桥、ESP32-S3 ROM 安全状态和物理 Flash 容量。
+部署 JSON 接受 SDK 清单、CodeCraft 工厂固件发布清单和包含一个固件块的 Hub 文档。全量模式从地址零覆盖整个镜像，并校验设备 MD5。局部烧录的范围由清单指定，最后一个扇区的擦除边界可能超出镜像末尾。SDK 在打开串口前检查文件 SHA-256 及板型布局，在写入前校验已声明的 USB 桥、目标芯片 ROM 安全状态和物理 Flash 容量。
 
 结果分别记录覆盖量、编程量、仅擦除量、压缩发送量、重试次数、设备 MD5 和可选的逐字节读回耗时。`elapsedMs` 包含主机准备和设备复位。整镜像的逐字节比对在应用启动前进行。应用可能在启动后修改 NVS，独立校验已运行的固件时可选择不可变区间。区间导出会在设备摘要匹配后创建一个新的本地文件。
 
 收到 FLASH_DEFL_DATA 的 C1/00 校验拒绝时，SDK 使用较保守的串口节奏，重发相同序号的数据帧。固定版本的 stub 在安排写入前检查这个校验值。应答不确定时，SDK 重新连接、核对芯片身份并重刷区间。两种恢复方式共享区间重试额度，结果分别记录 frameRetries 和 rangeReplays。[Espressif stub v2.0.0 命令处理源码](https://github.com/espressif/esp-flasher-stub/blob/v2.0.0/src/command_handler.c)
 
-本地候选版面向未启用保护的 ESP32-S3 工厂 BIN。[Go 与 TypeScript SDK](../README.zh_CN.md) 均调用 Rust 应用配置协议。真机验收范围为 macOS arm64 上的 Watcher 和 L2。
+本地候选版面向未启用保护的 ESP 合并 BIN。[Go 与 TypeScript SDK](../README.zh_CN.md) 均调用 Rust 应用配置协议。真机验收范围为 macOS arm64 上的 Watcher 和 L2。
 
 [真机性能对比](../docs/benchmarks/README.zh_CN.md)

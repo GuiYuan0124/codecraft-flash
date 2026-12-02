@@ -2,7 +2,7 @@ package flash
 
 import (
 	"context"
-	"strings"
+	"errors"
 	"time"
 )
 
@@ -15,6 +15,7 @@ type LogEvent struct {
 	Stage       string `json:"stage"`
 	Code        string `json:"code"`
 	Message     string `json:"message"`
+	FailureCode string `json:"failureCode,omitempty"`
 	Address     *int   `json:"address,omitempty"`
 }
 
@@ -48,21 +49,14 @@ func (l *operationLog) finish(ctx context.Context, err error) {
 	if err != nil {
 		event.Stage, event.Level, event.Code = l.stage, "error", "operation.failed"
 		event.Message = "Operation failed during " + l.stage
-		if l.stage == "prepare" && err.Error() == "BIN size, SHA-256 or factory layout mismatch" {
-			event.Message = err.Error()
-		} else if l.stage != "prepare" && l.operation != "config" {
-			event.Message = err.Error()
-		} else if l.operation == "config" && strings.HasPrefix(l.stage, "config.") {
-			// Never echo user values, serial responses or an arbitrary transport error.
-			for _, safe := range []string{"timed out", "device rejected", "identity mismatch", "persistent storage", "Persistent configuration mismatch", "application reboot not observed"} {
-				if strings.Contains(err.Error(), safe) {
-					event.Message = l.stage + ": " + safe
-					break
-				}
+		var failure *FlashError
+		if errors.As(err, &failure) {
+			event.FailureCode, event.Stage, event.Message, event.Address = failure.Code, failure.Stage, failure.Message, failure.Address
+			if failure.Code == "operation.cancelled" {
+				event.Code, event.Level = "operation.cancelled", "warn"
 			}
-		}
-		if ctx.Err() != nil {
-			event.Code, event.Level, event.Message = "operation.cancelled", "warn", "Operation cancelled"
+		} else if ctx.Err() != nil {
+			event.Code, event.FailureCode, event.Level, event.Message = "operation.cancelled", "operation.cancelled", "warn", "Operation cancelled"
 		}
 	}
 	l.emit(event)

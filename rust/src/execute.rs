@@ -1,4 +1,5 @@
 //! Identity-bound full programming, independent device digest and optional complete byte comparison.
+use crate::error;
 use crate::{
     chip::Chip,
     image::{self, Chunk},
@@ -9,6 +10,7 @@ use anyhow::{Context, Result};
 use md5::{Digest, Md5};
 use serde::Serialize;
 use std::{
+    collections::BTreeMap,
     path::Path,
     thread::sleep,
     time::{Duration, Instant},
@@ -32,6 +34,10 @@ pub struct Outcome {
     effective_block_bytes: usize,
     covered_bytes: usize,
     erased_only_bytes: usize,
+    skipped_bytes: usize,
+    preserved_bytes: usize,
+    skipped_ranges: Vec<RegionDigest>,
+    compare_ms: f64,
     programmed_bytes: usize,
     compressed_bytes: usize,
     readback_bytes: usize,
@@ -57,6 +63,20 @@ struct RegionDigest {
     length: usize,
     md5: String,
 }
+fn device_md5(chip: &mut Chip, offset: usize, length: usize) -> Result<Vec<u8>> {
+    let timeout = Duration::from_secs(5 + (length as u64 * 12).div_ceil(1048576));
+    Ok(chip
+        .wire
+        .cmd(
+            0x13,
+            &words(&[offset as u32, length as u32, 0, 0]),
+            0,
+            timeout,
+        )
+        .map_err(|err| error::at(err, offset))?
+        .1)
+}
+
 fn milliseconds(at: Instant) -> f64 {
     at.elapsed().as_secs_f64() * 1000.
 }
@@ -105,7 +125,7 @@ pub(crate) fn write_chunk(
 fn read_chunk(c: &mut Chip, offset: usize, bytes: &[u8], block: usize) -> Result<()> {
     let got = crate::read::receive(c, offset, bytes.len(), block)?;
     if let Some(i) = got.iter().zip(bytes).position(|(a, b)| a != b) {
-        anyhow::bail!("flash byte mismatch at {:#x}", offset + i);
+        anyhow::bail!(error::BYTE_MISMATCH.failure().at(offset + i));
     }
     Ok(())
 }
@@ -117,7 +137,8 @@ pub fn probe(port: &str, target: &str) -> Result<usize> {
 pub fn probe_details(port: &str, target: &str) -> Result<(usize, (u16, u16), usize)> {
     let mut chip = Chip::connect(port, &profile(target)?, 115200, 4096, None)?;
     let n = chip.capacity;
-    chip.wire.reset()?;
+    crate::diagnostics::stage("reset", "Reset the device");
+    chip.wire.reset().with_context(|| error::RESET.failure())?;
     Ok((n, chip.wire.usb, chip.connection_retries))
 }
 /// Execute a validated deployment. Validate the input file before touching the serial port.
@@ -173,12 +194,18 @@ fn execute_bytes(
     start: Instant,
 ) -> Result<Outcome> {
     let p = profile(&plan.target)?;
-    let chunks = if mode == Operation::Flash {
+    let quick = plan.write_policy == "quick-upgrade";
+    let table = if quick {
+        Some(image::upgrade_table(data, plan).with_context(|| error::UPGRADE_RANGES.failure())?)
+    } else {
+        None
+    };
+    let mut chunks = if mode == Operation::Flash && !quick {
         image::prepare(data, plan, jobs)?
     } else {
         Vec::new()
     };
-    let prepare_ms = milliseconds(start);
+    let mut prepare_ms = milliseconds(start);
     let at = Instant::now();
     crate::diagnostics::stage(
         "connect",
@@ -186,18 +213,69 @@ fn execute_bytes(
     );
     crate::monitor::stage("connect", 0)?;
     let mut chip = Chip::connect(port, &p, plan.baud, plan.block_bytes, None)?;
+    if p.id.starts_with("esp/") && !image::factory(data, chip.capacity, &p, chip.revision) {
+        return Err(error::INCOMPATIBLE
+            .failure()
+            .and_reset(chip.wire.reset())
+            .into());
+    }
     let (identity, capacity, block) = (chip.identity, chip.capacity, chip.block);
     crate::diagnostics::info(
         "connect",
         "device.identified",
         None,
         format_args!(
-            "ESP32-S3, {capacity} flash bytes, {} baud, {block}-byte write blocks",
-            plan.baud
+            "{}, {capacity} flash bytes, {} baud, {block}-byte write blocks",
+            p.chip, plan.baud
         ),
     );
     let mut connection_retries = chip.connection_retries;
     let connect_ms = milliseconds(at);
+    let mut skipped = BTreeMap::new();
+    let mut compare_ms = 0.;
+    if let Some(table) = table {
+        let at = Instant::now();
+        crate::monitor::stage("compare", 0)?;
+        crate::diagnostics::stage(
+            "compare",
+            "Check installed partition table and compare upgrade partitions",
+        );
+        let preflight = (|| -> Result<()> {
+            if device_md5(&mut chip, table, 4096)?[..]
+                != Md5::digest(&data[table..table + 4096])[..]
+            {
+                anyhow::bail!(error::UPGRADE_TABLE.failure().at(table));
+            }
+            if mode == Operation::Flash {
+                for r in &plan.ranges {
+                    let actual = device_md5(&mut chip, r.offset, r.length)?;
+                    if actual[..] == Md5::digest(&data[r.offset..r.offset + r.length])[..] {
+                        crate::diagnostics::info(
+                            "compare",
+                            "upgrade.skipped",
+                            Some(r.offset),
+                            format_args!("Matched {} bytes; skip write", r.length),
+                        );
+                        skipped.insert(r.offset, actual);
+                    }
+                }
+            }
+            Ok(())
+        })();
+        if let Err(error) = preflight {
+            let failure = error::FlashError::classify(&error).and_reset(chip.wire.reset());
+            return Err(error.context(failure));
+        }
+        compare_ms = milliseconds(at);
+        if mode == Operation::Flash {
+            let at = Instant::now();
+            let mut changed = plan.clone();
+            changed.ranges.retain(|r| !skipped.contains_key(&r.offset));
+            chunks = image::prepare(data, &changed, jobs)?;
+            crate::monitor::write_total(changed.ranges.iter().map(|r| r.length).sum())?;
+            prepare_ms += milliseconds(at);
+        }
+    }
     let at = Instant::now();
     let mut erased_only = 0;
     let (mut programmed, mut compressed, mut range_replays, mut frame_retries) = (0, 0, 0, 0);
@@ -227,8 +305,8 @@ fn execute_bytes(
             };
             match result {
                 Ok(()) => break,
-                Err(e) if budget == 0 => {
-                    return Err(e.context(format!("write interval at {:#x}", chunk.offset)))
+                Err(e) if budget == 0 || error::cancelled(&e) => {
+                    return Err(error::at(e, chunk.offset))
                 }
                 Err(e) => {
                     crate::diagnostics::retry(
@@ -243,7 +321,8 @@ fn execute_bytes(
                     conservative_session = true;
                     drop(chip);
                     sleep(Duration::from_millis(200));
-                    chip = Chip::connect(port, &p, plan.baud, plan.block_bytes, Some(identity))?;
+                    chip = Chip::connect(port, &p, plan.baud, plan.block_bytes, Some(identity))
+                        .map_err(|err| error::at(err, chunk.offset))?;
                     connection_retries += chip.connection_retries;
                     chip.wire.conservative = true;
                 }
@@ -265,21 +344,16 @@ fn execute_bytes(
     let mut digests = Vec::new();
     for r in &plan.ranges {
         let expected = Md5::digest(&data[r.offset..r.offset + r.length]);
-        let timeout = Duration::from_secs(5 + (r.length as u64 * 12).div_ceil(1048576));
-        let actual = chip
-            .wire
-            .cmd(
-                0x13,
-                &words(&[r.offset as u32, r.length as u32, 0, 0]),
-                0,
-                timeout,
-            )?
-            .1;
+        let actual = match skipped.get(&r.offset) {
+            Some(matched) => matched.clone(),
+            None => device_md5(&mut chip, r.offset, r.length)?,
+        };
         if actual[..] != expected[..] {
+            let mut failure = error::MD5.failure().at(r.offset);
             if mode == Operation::Verify {
-                chip.wire.reset()?;
+                failure = failure.and_reset(chip.wire.reset());
             }
-            anyhow::bail!("device MD5 mismatch at {:#x}", r.offset);
+            return Err(failure.into());
         }
         let md5 = hex::encode(actual);
         crate::diagnostics::info(
@@ -314,8 +388,8 @@ fn execute_bytes(
                 for attempt in 0..=plan.max_retries {
                     match read_chunk(&mut chip, offset, bytes, packet) {
                         Ok(()) => break,
-                        Err(e) if attempt == plan.max_retries => {
-                            return Err(e.context(format!("readback interval at {offset:#x}")))
+                        Err(e) if attempt == plan.max_retries || error::cancelled(&e) => {
+                            return Err(error::at(e, offset))
                         }
                         Err(e) => {
                             read_retries += 1;
@@ -338,7 +412,7 @@ fn execute_bytes(
                             drop(chip);
                             sleep(Duration::from_millis(200));
                             chip = Chip::connect(port, &p, baud, plan.block_bytes, Some(identity))
-                                .context("readback reconnect")?;
+                                .map_err(|err| error::at(err, offset))?;
                             connection_retries += chip.connection_retries;
                         }
                     }
@@ -352,7 +426,7 @@ fn execute_bytes(
     let at = Instant::now();
     crate::diagnostics::stage("reset", "Reset the device");
     crate::monitor::stage("reset", 0)?;
-    chip.wire.reset()?;
+    chip.wire.reset().with_context(|| error::RESET.failure())?;
     crate::monitor::stage("done", 0)?;
     Ok(Outcome {
         status: "verified",
@@ -367,6 +441,29 @@ fn execute_bytes(
         effective_block_bytes: block,
         covered_bytes: programmed + erased_only,
         erased_only_bytes: erased_only,
+        skipped_bytes: plan
+            .ranges
+            .iter()
+            .filter(|r| skipped.contains_key(&r.offset))
+            .map(|r| r.length)
+            .sum(),
+        preserved_bytes: if quick {
+            plan.size_bytes - plan.write_bytes()
+        } else {
+            0
+        },
+        skipped_ranges: plan
+            .ranges
+            .iter()
+            .filter_map(|r| {
+                skipped.get(&r.offset).map(|digest| RegionDigest {
+                    offset: r.offset,
+                    length: r.length,
+                    md5: hex::encode(digest),
+                })
+            })
+            .collect(),
+        compare_ms,
         programmed_bytes: programmed,
         compressed_bytes: compressed,
         readback_bytes: read_bytes,

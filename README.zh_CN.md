@@ -2,7 +2,7 @@
 
 [English](README.md) · [使用指南](docs/usage/README.zh_CN.md) · [真机性能测试](docs/benchmarks/README.zh_CN.md)
 
-通过 Go CLI 或 Chrome 网页烧录 ESP32-S3 工厂镜像。两个入口使用同一份 Rust 内核，按清单核对镜像，在设备端 MD5 校验通过后复位。
+通过 Go CLI 或 Chrome 网页烧录 ESP 合并固件。两个入口使用同一份 Rust 内核，按清单核对镜像，在设备端 MD5 校验通过后复位。
 
 ## 对比原版烧录工具
 
@@ -31,8 +31,8 @@ Watcher 指定镜像共 12,482,033 字节。3 Mbaud 三轮全刷的中位数为�
 Go SDK 支持 macOS 和 Linux 的 arm64、amd64。原生烧录需要 cgo 和 C 编译器。Linux 还需要 libudev 开发文件。通过 GitHub Release 安装 TypeScript 包。
 
 ```sh
-go get github.com/Seeed-Solution/codecraft-flash/go@main
-npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
+go get github.com/Seeed-Solution/codecraft-flash/go@v0.2.0
+npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.2.0/seeed-studio-codecraft-flash-0.2.0.tgz
 ```
 
 ## 快速开始
@@ -56,7 +56,16 @@ bash scripts/build-native.sh
 
 ## 设备覆盖范围
 
-[设备目录](go/targets.json)包含八款 ESP32-S3 的板型配置。Wio Tracker L2 与 SenseCAP Watcher 已完成真机验证，八款板型均通过模拟 ROM 写入和校验测试。Watcher 使用底部 USB-C 的 ESP 接口。SenseCAP Indicator 需要指定 `dx` 或 `gx` 变体。SDK 接受未签名、未加密的合并工厂镜像。应用参数配置取决于固件是否实现相应协议。
+SDK 提供 13 个通用芯片目标和 8 个 ESP32-S3 板型配置。有板型时优先选板型；通用板选择准确的芯片目标（如 `esp/esp32c3`）和对应的未签名、未加密 NOR 合并固件。内核在写入前核对 ROM 身份、分区布局及实际 Flash 容量。USB 接线和稳定波特率需要按板型验证。
+
+| 芯片目标 | Go 与 Web 适配 | 真机验收 |
+| --- | --- | --- |
+| ESP32-S3 | 已适配 | Sticky、Watcher、L2、E1001 已通过 Go 和 Chrome 全刷。[Sticky 快速升级与阅读进度验收](docs/benchmarks/sticky-esp-family-regression.json)。 |
+| ESP32、ESP32-C2/C3/C5/C6/C61 | 已适配 | 待这些芯片的真机验证 |
+| ESP32-H2/H21/H4、ESP32-P4、ESP32-S2/S31 | 已适配 | 待这些芯片的真机验证 |
+
+13 个通用目标均已用 WASM 内核通过模拟 ROM 写入、设备 MD5 和逐字节读回。P4 按芯片修订版选择 stub。固定版本的 C2 stub 支持 ECO0 之后的修订版，C2 ECO0 需使用 ROM 烧录工具。详见[目标清单](go/targets.json)和[真机实测](docs/benchmarks/README.zh_CN.md)。Watcher 使用底部 USB-C 的 ESP 接口。SenseCAP Indicator 需要选择 `dx` 或 `gx` 变体。应用配置需要固件实现相应协议。
+
 
 [清单格式](contracts/manifest-v1.schema.json) · [部署示例](examples/typed-form-deployment.json) · [Rust CLI](rust/README.zh_CN.md) · [乐鑫 RAM stub 来源](go/assets/PROVENANCE.md)
 

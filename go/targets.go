@@ -3,7 +3,6 @@ package flash
 import (
 	_ "embed"
 	"encoding/json"
-	"fmt"
 	"slices"
 )
 
@@ -20,6 +19,8 @@ type Profile struct {
 	USB           *USBMatch `json:"usb,omitempty"`
 	ID            string    `json:"id"`
 	Driver        string    `json:"driver"`
+	ChipID        uint16    `json:"chipId"`
+	BootOffset    int       `json:"bootOffset"`
 	Chip          string    `json:"chip,omitempty"`
 	Format        string    `json:"format"`
 	LayoutBytes   int       `json:"layoutBytes,omitempty"`
@@ -45,7 +46,7 @@ func LookupTarget(id string) (Profile, error) {
 			return p, nil
 		}
 	}
-	return Profile{}, fmt.Errorf("unknown MCU target %q", id)
+	return Profile{}, invalidManifest("unknown MCU target")
 }
 func (p Profile) validVariant(s string) bool {
 	return (len(p.Variants) == 0 && s == "") || slices.Contains(p.Variants, s)

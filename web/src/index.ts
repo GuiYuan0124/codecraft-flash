@@ -8,3 +8,5 @@ export * from './targets.js';
 export * from './describe.js';
 
 export type {FlashLogEvent,FlashOperation} from './log.js';
+
+export {FlashError, type FlashFailure} from "./errors.js";

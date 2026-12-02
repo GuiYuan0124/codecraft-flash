@@ -24,15 +24,14 @@ type Jspi={
 };
 async function execute(data:any){
     const api=WebAssembly as unknown as Jspi;
-    if(!api.Suspending||!api.promising) throw Error('This browser requires WebAssembly JSPI for the Rust serial SDK.');
+    if(!api.Suspending||!api.promising){ postMessage({type:'finish',failure:{code:'core.unavailable',stage:'prepare',message:'This browser requires WebAssembly JSPI for the Rust serial SDK.'}});return; }
     let ex:Exports;
     const memory=()=>new Uint8Array(ex.memory.buffer);
     const view=()=>new DataView(ex.memory.buffer);
     const decoder=new TextDecoder();
     let remaining:Uint8Array=new Uint8Array();
-    let transportError='';
     const asyncIO=(fn:(...args:number[])=>Promise<number>)=>new api.Suspending(async(...args)=>{
-        try{return await fn(...args);}catch(e){transportError=String(e);return -1;}
+        try{return await fn(...args);}catch{return -1;}
     });
     const serial={
         usb_id:()=>((data.vid<<16)|data.pid)>>>0,
@@ -93,7 +92,13 @@ async function execute(data:any){
         const end=memory().indexOf(0,output);
         if(!output||end<output)throw Error('Invalid Rust response');
         const result=JSON.parse(decoder.decode(memory().subarray(output,end)));
-        if(result.error)throw Error(result.error+(transportError?' · '+transportError:''));
+        if ((result.failure == null) === (result.result == null)) throw Error('Invalid Rust response');
+        if(result.failure){
+            const {code,stage,message} = result.failure;
+            if (![code,stage,message].every(value=>typeof value==='string' && value.length>0)) throw Error('Invalid Rust failure');
+            postMessage({type:'finish',failure:result.failure});
+            return;
+        }
         postMessage({type:'finish',result:JSON.stringify(result.result)});
     }finally{
         if(output)ex.mcu_string_free(output);
@@ -104,6 +109,6 @@ globalThis.onmessage=({data})=>{
     if(data.type==='reply'){
         const item=pending.get(data.id);if(!item)return;
         pending.delete(data.id);if(data.error)item.reject(Error(data.error));else item.resolve(data.value);
-    }else void execute(data).catch(e=>postMessage({type:'finish',error:String(e)}));
+    }else void execute(data).catch(()=>postMessage({type:'finish',failure:{code:'core.internal',stage:'prepare',message:'WebAssembly operation failed'}}));
 };
 export {};

@@ -1,9 +1,9 @@
 # @seeed-studio/codecraft-flash
 
-通过 Web Serial 烧录和校验 ESP32-S3 工厂镜像。TypeScript SDK 在 WebAssembly Worker 中运行共享的 CodeCraft Rust 内核。页面需要安全上下文，浏览器需要支持 Web Serial 和 WebAssembly JSPI。
+通过 Web Serial 烧录和校验 ESP 合并固件。TypeScript SDK 在 WebAssembly Worker 中运行共享的 CodeCraft Rust 内核。页面需要安全上下文，浏览器需要支持 Web Serial 和 WebAssembly JSPI。
 
 ```sh
-npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.1.0/seeed-studio-codecraft-flash-0.1.0.tgz
+npm install https://github.com/Seeed-Solution/codecraft-flash/releases/download/v0.2.0/seeed-studio-codecraft-flash-0.2.0.tgz
 ```
 
 ```ts

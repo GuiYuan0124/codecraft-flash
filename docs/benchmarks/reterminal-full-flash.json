@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-01",
+  "host": "macOS 26.5.2 arm64",
+  "writePolicy": "full-image",
+  "erasePolicy": "touched-sectors",
+  "verification": "Device MD5 over every input byte before reset.",
+  "timing": {
+    "Go CLI": "Process start to exit.",
+    "Chrome": "Flash button click to the verified result. Port selection precedes timing."
+  },
+  "devices": [
+    {
+      "target": "esp-idf/reterminal-e1001",
+      "firmware": "epd_hello",
+      "imageBytes": 265536,
+      "sha256": "b988153d4189b30ab2364afefd7e6b9ce52b5f7a955f39fa200e95e5214b7e8b",
+      "md5": "173d712e6eb84c805167b435b18860ec",
+      "address": 0,
+      "baud": 115200,
+      "pcbRevision": null,
+      "runs": [
+        {
+          "client": "Go CLI",
+          "status": "verified",
+          "backend": "rust-native-esp32s3",
+          "wallMs": 14986.405,
+          "elapsedMs": 14375.328,
+          "connectMs": 1522.747,
+          "writeMs": 12425.301,
+          "verifyMs": 307.96,
+          "programmedBytes": 265536,
+          "readbackBytes": 0,
+          "compressedBytes": 126252,
+          "effectiveBlockBytes": 4096,
+          "capacityBytes": 33554432,
+          "retries": 0,
+          "date": "2026-12-01"
+        },
+        {
+          "client": "Chrome",
+          "status": "verified",
+          "backend": "rust-wasm-esp32s3",
+          "wallMs": 14465,
+          "chromeVersion": "158.0.8127.89",
+          "elapsedMs": 14406.6,
+          "connectMs": 1521.2,
+          "writeMs": 12430.7,
+          "verifyMs": 310.3,
+          "programmedBytes": 265536,
+          "readbackBytes": 0,
+          "compressedBytes": 126252,
+          "effectiveBlockBytes": 4096,
+          "capacityBytes": 33554432,
+          "retries": 0,
+          "date": "2026-12-01"
+        }
+      ],
+      "failedFlashAttempts": [
+        {
+          "client": "Chrome",
+          "baud": 921600,
+          "stage": "connect",
+          "error": "JEDEC capacity: ESP opcode 0x0a: serial reply timed out",
+          "attemptMs": 3713.3
+        },
+        {
+          "client": "Chrome",
+          "baud": 115200,
+          "stage": "connect",
+          "error": "ROM sync: ESP opcode 0x08: serial reply timed out",
+          "attemptMs": 3293.7
+        }
+      ]
+    },
+    {
+      "target": "esp-idf/reterminal-sticky",
+      "firmware": "sticky-ebook-reader-v0.3.3.bin",
+      "imageBytes": 16777216,
+      "sha256": "65b71cdbfd2b465f661dc058b958bd0ac6e669949da3a6631d62ef4a3130664f",
+      "md5": "3a1a7c75a2b27a12feaf3101dfb810e7",
+      "address": 0,
+      "baud": 921600,
+      "pcbRevision": null,
+      "hubAppId": 13668,
+      "runs": [
+        {
+          "client": "Go CLI",
+          "status": "verified",
+          "backend": "rust-native-esp32s3",
+          "wallMs": 158144.721,
+          "elapsedMs": 158111.016,
+          "connectMs": 1426.23,
+          "writeMs": 137342.369,
+          "verifyMs": 18988.472,
+          "programmedBytes": 16777216,
+          "readbackBytes": 0,
+          "compressedBytes": 8517017,
+          "effectiveBlockBytes": 4096,
+          "capacityBytes": 33554432,
+          "retries": 0,
+          "date": "2026-12-01"
+        },
+        {
+          "client": "Chrome",
+          "status": "verified",
+          "backend": "rust-wasm-esp32s3",
+          "wallMs": 161483.3,
+          "chromeVersion": "158.0.8127.89",
+          "elapsedMs": 161353.8,
+          "connectMs": 1426.6,
+          "writeMs": 138710.4,
+          "verifyMs": 19083.7,
+          "programmedBytes": 16777216,
+          "readbackBytes": 0,
+          "compressedBytes": 8517017,
+          "effectiveBlockBytes": 4096,
+          "capacityBytes": 33554432,
+          "retries": 0,
+          "date": "2026-12-01"
+        },
+        {
+          "date": "2026-12-02",
+          "completedAt": "2026-12-02T00:06:20.416+08:00",
+          "client": "Chrome",
+          "status": "verified",
+          "backend": "rust-wasm-esp32s3",
+          "wallMs": 162150.6,
+          "chromeVersion": "158.0.8127.89",
+          "elapsedMs": 162090.3,
+          "connectMs": 1420.5,
+          "writeMs": 139459,
+          "verifyMs": 19085.6,
+          "programmedBytes": 16777216,
+          "readbackBytes": 0,
+          "compressedBytes": 8517017,
+          "effectiveBlockBytes": 4096,
+          "capacityBytes": 33554432,
+          "retries": 0
+        }
+      ],
+      "failedFlashAttempts": []
+    }
+  ]
+}

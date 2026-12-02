@@ -1,5 +1,6 @@
 //! Per-call progress and cancellation. A metered stage advances only after the
 //! device has acknowledged a write interval or a comparison has succeeded.
+use crate::error;
 use anyhow::{ensure, Result};
 use serde::Serialize;
 use std::{cell::RefCell, rc::Rc};
@@ -15,12 +16,12 @@ pub struct Progress {
     pub retries: usize,
 }
 
-pub type Hook = Rc<dyn Fn(&str, usize, usize) -> bool>;
 pub type Observer = Rc<dyn Fn(Option<&Progress>) -> bool>;
 
 enum Update {
     Begin { bytes: usize, passes: usize },
     Stage(&'static str, usize),
+    WriteTotal(usize),
     Retry,
     Poll,
 }
@@ -32,6 +33,7 @@ struct Tracker {
     bytes: usize,
     passes: usize,
     written: usize,
+    write_total: usize,
     verified: usize,
     read: usize,
     retries: usize,
@@ -45,6 +47,7 @@ impl Tracker {
                 *self = Self {
                     bytes,
                     passes,
+                    write_total: bytes,
                     phase: "prepare",
                     ..Self::default()
                 };
@@ -60,6 +63,10 @@ impl Tracker {
                 }
                 stage
             }
+            Update::WriteTotal(n) => {
+                self.write_total = n;
+                return None;
+            }
             Update::Retry => {
                 self.retries += 1;
                 if self.phase == "readback" {
@@ -73,7 +80,7 @@ impl Tracker {
             return None;
         }
         let (stage_bytes, total_bytes) = match self.phase {
-            "write" => (self.written, self.bytes),
+            "write" => (self.written, self.write_total),
             "verify" => (self.verified, self.bytes),
             "readback" => (self.read, self.bytes),
             _ => (0, 0),
@@ -82,7 +89,8 @@ impl Tracker {
             100
         } else {
             let confirmed = (self.written + self.verified + self.read) as u64;
-            (confirmed * 100 / (self.bytes * self.passes) as u64).min(99) as usize
+            (confirmed * 100 / (self.bytes * (self.passes - 1) + self.write_total) as u64).min(99)
+                as usize
         };
         Some(Progress {
             stage,
@@ -114,22 +122,14 @@ pub fn observe_progress<T>(hook: Observer, work: impl FnOnce() -> T) -> T {
     work()
 }
 
-/// Original stage/count observer retained for native consumers.
-pub fn observe<T>(hook: Hook, work: impl FnOnce() -> T) -> T {
-    observe_progress(
-        Rc::new(move |e| match e {
-            Some(p) => hook(p.stage, p.completed_bytes, p.retries),
-            None => hook("", 0, 0),
-        }),
-        work,
-    )
-}
-
 fn emit(update: Update) -> Result<()> {
     // Drop the TLS borrow before running user code so observers may nest.
     let hook = HOOK.with_borrow(Clone::clone);
-    ensure!(hook.is_none_or(|f| f(update)), "operation cancelled");
+    ensure!(hook.is_none_or(|f| f(update)), error::CANCEL.failure());
     Ok(())
+}
+pub(crate) fn write_total(bytes: usize) -> Result<()> {
+    emit(Update::WriteTotal(bytes))
 }
 pub(crate) fn begin(bytes: usize, write: bool, readback: bool) -> Result<()> {
     emit(Update::Begin {

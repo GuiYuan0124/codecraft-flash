@@ -1,63 +1,39 @@
 //! Narrow C ABI. Input spans are borrowed only for the synchronous call. Output strings
 //! are owned by the library until mcu_string_free. Each WASM worker owns one instance.
+use mcu_esptool::error::FlashError;
 use mcu_esptool::monitor::{observe_progress, Observer};
 use serde_json::json;
+
 use std::{
     ffi::{c_char, CString},
     rc::Rc,
 };
-pub type Progress = extern "C" fn(usize, *const u8, usize, usize, usize) -> i32;
-/// Execute one request on the calling thread. Free the returned string with `mcu_string_free`.
-///
-/// # Safety
-/// Nonempty spans must be readable for their declared size and remain valid throughout this
-/// call. A progress callback must be callable for the lifetime of the operation and must
-/// not retain or modify its borrowed stage bytes.
-#[no_mangle]
-pub unsafe extern "C" fn mcu_run(
-    req: *const u8,
-    req_len: usize,
-    img: *const u8,
-    img_len: usize,
-    ctx: usize,
-    hook: Option<Progress>,
-) -> *mut c_char {
-    let observer: Observer = Rc::new(move |event| {
-        hook.is_none_or(|f| match event {
-            Some(p) => {
-                f(
-                    ctx,
-                    p.stage.as_ptr(),
-                    p.stage.len(),
-                    p.completed_bytes,
-                    p.retries,
-                ) != 0
-            }
-            None => f(ctx, std::ptr::null(), 0, 0, 0) != 0,
-        })
-    });
-    unsafe { run(req, req_len, img, img_len, observer) }
+fn failure(detail: FlashError) -> serde_json::Value {
+    json!({"failure":detail})
 }
 
 type DetailedProgress =
     extern "C" fn(usize, *const u8, usize, usize, usize, usize, usize, usize) -> i32;
 
-/// Execute a request with per-stage byte counts and whole-operation percentage.
-/// A zero-length stage asks the caller to check cancellation without displaying an event.
+type DiagnosticCallback = extern "C" fn(usize, *const u8, usize);
+
+/// Execute with optional structured JSON diagnostics. Buffers are borrowed during the callback.
 ///
 /// # Safety
-/// The input buffers and callback must satisfy the same lifetime rules as `mcu_run`.
+/// Nonempty input spans and callback pointers must remain valid for the duration of
+/// the synchronous call. Callbacks may only read their borrowed payload during invocation.
 #[no_mangle]
-pub unsafe extern "C" fn mcu_run_v2(
+pub unsafe extern "C" fn mcu_flash_run(
     req: *const u8,
     req_len: usize,
     img: *const u8,
     img_len: usize,
     ctx: usize,
-    hook: Option<DetailedProgress>,
+    progress: Option<DetailedProgress>,
+    log: Option<DiagnosticCallback>,
 ) -> *mut c_char {
     let observer: Observer = Rc::new(move |event| {
-        hook.is_none_or(|f| match event {
+        progress.is_none_or(|f| match event {
             Some(p) => {
                 f(
                     ctx,
@@ -73,25 +49,6 @@ pub unsafe extern "C" fn mcu_run_v2(
             None => f(ctx, std::ptr::null(), 0, 0, 0, 0, 0, 0) != 0,
         })
     });
-    unsafe { run(req, req_len, img, img_len, observer) }
-}
-
-type DiagnosticCallback = extern "C" fn(usize, *const u8, usize);
-
-/// Execute with optional structured JSON diagnostics. Buffers are borrowed during the callback.
-///
-/// # Safety
-/// Input lifetimes and callback requirements are the same as for `mcu_run_v2`.
-#[no_mangle]
-pub unsafe extern "C" fn mcu_run_v3(
-    req: *const u8,
-    req_len: usize,
-    img: *const u8,
-    img_len: usize,
-    ctx: usize,
-    progress: Option<DetailedProgress>,
-    log: Option<DiagnosticCallback>,
-) -> *mut c_char {
     let sink = log.map(|callback| -> mcu_esptool::diagnostics::Sink {
         Rc::new(move |event| {
             if let Ok(bytes) = serde_json::to_vec(event) {
@@ -100,7 +57,7 @@ pub unsafe extern "C" fn mcu_run_v3(
         })
     });
     mcu_esptool::diagnostics::observe(sink, || unsafe {
-        mcu_run_v2(req, req_len, img, img_len, ctx, progress)
+        run(req, req_len, img, img_len, observer)
     })
 }
 
@@ -118,7 +75,7 @@ unsafe fn run(
             || img_len > 64 * 1024 * 1024
             || (img_len > 0 && img.is_null())
         {
-            return json!({"error":"invalid ABI inputs"});
+            return failure(FlashError::invalid_request());
         }
         let req = unsafe { std::slice::from_raw_parts(req, req_len) };
         let bytes = if img_len == 0 {
@@ -129,10 +86,10 @@ unsafe fn run(
         let result = observe_progress(observer, || mcu_esptool::sdk::dispatch(req, bytes));
         match result {
             Ok(v) => json!({"result":v}),
-            Err(e) => json!({"error":format!("{e:#}")}),
+            Err(e) => failure(FlashError::classify(&e)),
         }
     }))
-    .unwrap_or_else(|_| json!({"error":"core panicked"}));
+    .unwrap_or_else(|_| failure(FlashError::internal()));
     CString::new(run.to_string()).unwrap().into_raw()
 }
 /// Release a returned JSON envelope.
@@ -192,7 +149,7 @@ mod wasm {
         logs: bool,
     ) -> *mut c_char {
         unsafe {
-            super::mcu_run_v3(
+            super::mcu_flash_run(
                 req,
                 req_len,
                 img,

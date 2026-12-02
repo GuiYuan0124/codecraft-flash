@@ -20,6 +20,7 @@ func ConfigureNative(ctx context.Context, m Manifest, values map[string]any, opt
 	defer func() { log.finish(ctx, err) }()
 	var nonce [16]byte
 	if _, err = rand.Read(nonce[:]); err != nil {
+		err = hostError("core.internal", "prepare", "Could not initialize configuration request", err)
 		return
 	}
 	request := map[string]any{"op": "config", "manifest": m, "values": values, "port": opts.Port, "verifyReboot": verifyReboot, "nonce": hex.EncodeToString(nonce[:])}

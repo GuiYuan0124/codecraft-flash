@@ -26,11 +26,38 @@
         "esp-idf/sensecap-indicator",
         "esp-idf/sensecap-watcher",
         "esp-idf/wio-tracker-l2",
-        "esp-idf/xiao-s3-147"
+        "esp-idf/xiao-s3-147",
+        "esp/esp32",
+        "esp/esp32c2",
+        "esp/esp32c3",
+        "esp/esp32c5",
+        "esp/esp32c6",
+        "esp/esp32c61",
+        "esp/esp32h2",
+        "esp/esp32h21",
+        "esp/esp32h4",
+        "esp/esp32p4",
+        "esp/esp32s2",
+        "esp/esp32s3",
+        "esp/esp32s31"
       ]
     },
     "format": {
-      "const": "esp32s3-factory-bin"
+      "enum": [
+        "esp32-factory-bin",
+        "esp32c2-factory-bin",
+        "esp32c3-factory-bin",
+        "esp32c5-factory-bin",
+        "esp32c6-factory-bin",
+        "esp32c61-factory-bin",
+        "esp32h2-factory-bin",
+        "esp32h21-factory-bin",
+        "esp32h4-factory-bin",
+        "esp32p4-factory-bin",
+        "esp32s2-factory-bin",
+        "esp32s3-factory-bin",
+        "esp32s31-factory-bin"
+      ]
     },
     "address": {
       "const": 0
@@ -49,6 +76,7 @@
     "baud": {
       "enum": [
         115200,
+        230400,
         460800,
         921600,
         2000000,
@@ -58,6 +86,7 @@
     "writePolicy": {
       "enum": [
         "full-image",
+        "quick-upgrade",
         "selected-ranges"
       ]
     },
@@ -88,6 +117,16 @@
           }
         },
         "additionalProperties": false
+      }
+    },
+    "upgradeRanges": {
+      "$ref": "#/properties/ranges",
+      "items": {
+        "properties": {
+          "length": {
+            "multipleOf": 4096
+          }
+        }
       }
     },
     "rangeBytes": {
@@ -252,6 +291,20 @@
       "if": {
         "properties": {
           "writePolicy": {
+            "const": "quick-upgrade"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "upgradeRanges"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "writePolicy": {
             "const": "selected-ranges"
           }
         }
@@ -279,9 +332,13 @@
       },
       "then": {
         "properties": {
+          "format": {
+            "const": "esp32s3-factory-bin"
+          },
           "baud": {
             "enum": [
               115200,
+              230400,
               460800,
               921600
             ]
@@ -307,9 +364,13 @@
       },
       "then": {
         "properties": {
+          "format": {
+            "const": "esp32s3-factory-bin"
+          },
           "baud": {
             "enum": [
               115200,
+              230400,
               460800,
               921600
             ]
@@ -335,9 +396,13 @@
       },
       "then": {
         "properties": {
+          "format": {
+            "const": "esp32s3-factory-bin"
+          },
           "baud": {
             "enum": [
               115200,
+              230400,
               460800,
               921600
             ]
@@ -363,9 +428,13 @@
       },
       "then": {
         "properties": {
+          "format": {
+            "const": "esp32s3-factory-bin"
+          },
           "baud": {
             "enum": [
               115200,
+              230400,
               460800,
               921600
             ]
@@ -391,9 +460,13 @@
       },
       "then": {
         "properties": {
+          "format": {
+            "const": "esp32s3-factory-bin"
+          },
           "baud": {
             "enum": [
               115200,
+              230400,
               460800,
               921600
             ]
@@ -423,9 +496,13 @@
       },
       "then": {
         "properties": {
+          "format": {
+            "const": "esp32s3-factory-bin"
+          },
           "baud": {
             "enum": [
               115200,
+              230400,
               460800,
               921600,
               2000000,
@@ -453,9 +530,13 @@
       },
       "then": {
         "properties": {
+          "format": {
+            "const": "esp32s3-factory-bin"
+          },
           "baud": {
             "enum": [
               115200,
+              230400,
               460800,
               921600
             ]
@@ -481,15 +562,435 @@
       },
       "then": {
         "properties": {
+          "format": {
+            "const": "esp32s3-factory-bin"
+          },
           "baud": {
             "enum": [
               115200,
+              230400,
               460800,
               921600
             ]
           },
           "sizeBytes": {
             "maximum": 16777216
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32c2"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32c2-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32c3"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32c3-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32c5"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32c5-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32c6"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32c6-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32c61"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32c61-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32h2"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32h2-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32h21"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32h21-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32h4"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32h4-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32p4"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32p4-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32s2"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32s2-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32s3"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32s3-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
+          }
+        },
+        "not": {
+          "required": [
+            "variant"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "esp/esp32s31"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "const": "esp32s31-factory-bin"
+          },
+          "baud": {
+            "enum": [
+              115200,
+              230400,
+              460800,
+              921600
+            ]
+          },
+          "sizeBytes": {
+            "maximum": 33554432
           }
         },
         "not": {

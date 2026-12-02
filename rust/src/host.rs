@@ -1,6 +1,7 @@
 //! One qualified port per operation. The wire protocol is shared across transports.
+use crate::error;
 use crate::plan::Profile;
-use anyhow::{ensure, Result};
+use anyhow::{ensure, Context, Result};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) type Port = Box<dyn serialport::SerialPort>;
@@ -22,18 +23,19 @@ pub(crate) fn open(path: &str, profile: &Profile, rate: u32) -> Result<(Port, (u
     if let Some(u) = &profile.usb {
         ensure!(
             usb == (u.usb_vendor_id, u.usb_product_id),
-            "USB bridge mismatch"
+            error::BRIDGE.failure()
         );
     }
     #[cfg(not(target_arch = "wasm32"))]
     let port = serialport::new(path, rate)
         .dtr_on_open(false)
         .timeout(std::time::Duration::from_millis(150))
-        .open()?;
+        .open()
+        .with_context(|| error::PORT_OPEN.failure())?;
     #[cfg(target_arch = "wasm32")]
     let port = {
         let _ = path;
-        Port::open(rate)?
+        Port::open(rate).with_context(|| error::PORT_OPEN.failure())?
     };
     Ok((port, usb))
 }

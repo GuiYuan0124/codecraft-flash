@@ -1,4 +1,5 @@
 //! Range reads with per-stream and device-side digest verification.
+use crate::error;
 use crate::{chip::Chip, plan::profile, wire::words};
 use anyhow::{ensure, Context, Result};
 use md5::{Digest, Md5};
@@ -24,11 +25,11 @@ pub(crate) fn receive(
     let mut data = Vec::with_capacity(size);
     while data.len() < size {
         let packet = s.packet(Instant::now() + Duration::from_secs(5))?;
-        ensure!(
-            packet.len() == block.min(size - data.len()),
-            "incorrect read packet length at {:#x}",
-            address + data.len()
-        );
+        if packet.len() != block.min(size - data.len()) {
+            let mut failure = error::PROTOCOL.failure();
+            failure.message = "incorrect read packet length".into();
+            return Err(failure.at(address + data.len()).into());
+        }
         data.extend_from_slice(&packet);
         s.raw_ack(data.len())?;
     }
@@ -36,7 +37,7 @@ pub(crate) fn receive(
         s.packet(Instant::now() + Duration::from_secs(5))?
             .as_slice()
             == &Md5::digest(&data)[..],
-        "read stream digest mismatch"
+        error::STREAM_DIGEST.failure()
     );
     Ok(data)
 }
@@ -76,6 +77,13 @@ pub fn export(
         .unwrap_or_else(|| Path::new("."));
     let mut tmp = tempfile::NamedTempFile::new_in(directory)?;
     let mut chip = Chip::connect(port, &p, rate, 4096, None)?;
+    if addr + len > chip.capacity {
+        return Err(error::CAPACITY
+            .failure()
+            .at(addr)
+            .and_reset(chip.wire.reset())
+            .into());
+    }
     let identity = chip.identity;
     let mut block = if chip.wire.watcher {
         512
@@ -117,9 +125,15 @@ pub fn export(
             Duration::from_secs(5 + (len as u64 * 12).div_ceil(1048576)),
         )?
         .1;
-    chip.wire.reset()?;
     let expected = digest.finalize();
-    ensure!(device[..] == expected[..], "export device digest mismatch");
+    if device[..] != expected[..] {
+        return Err(error::MD5
+            .failure()
+            .at(addr)
+            .and_reset(chip.wire.reset())
+            .into());
+    }
+    chip.wire.reset()?;
     tmp.as_file().sync_all()?;
     tmp.persist_noclobber(path)
         .context("publish verified read output")?;

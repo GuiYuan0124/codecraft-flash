@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {device,BrowserWorker} from './fixtures/rom-fixture.mjs';
 globalThis.Worker=BrowserWorker;
-import {targets,buildPlan,parseDeployment,verifyArtifact,flash,verify} from '../dist/index.js';
+import {targets,buildPlan,parseDeployment,verifyArtifact,flash,verify,FlashError,describeTarget,targetProfile,validateValues} from '../dist/index.js';
 
 const image=new Uint8Array(65536+96);
 image.fill(255);image[0]=image[65536]=233;image[12]=image[65536+12]=9;image[13]=image[65536+13]=0;
@@ -13,12 +13,61 @@ const hash=(algo,bytes)=>createHash(algo).update(bytes).digest('hex');
 function manifest(profile){return {version:1,target:profile.id,format:profile.format,address:0,sizeBytes:image.length,
   sha256:hash('sha256',image),baud:profile.defaultBaud,writePolicy:'full-image',erasePolicy:'touched-sectors',
   ...(profile.variants.length?{variant:profile.variants[0]}:{})};}
-for(const profile of targets)test(profile.id+' simulated ROM write and verify',async t=>{
-  const m=manifest(profile);
-  const fake=device(profile,profile.physicalBytes/1048576);
-  const r=await flash(fake.port,m,image,{readback:true});
-  assert.equal(r.target,profile.id);assert.equal(r.status,'verified');assert.equal(r.writeBytes,image.length);
-  assert.equal(r.readbackBytes,image.length);assert.equal(fake.writes(),1);assert.equal(r.digests[0].md5,hash('md5',image));
+function imageFor(profile){
+  const bytes=image.slice();
+  bytes[0]=255;bytes[profile.bootOffset]=233;
+  for(const at of [profile.bootOffset,65536]){
+    bytes[at+12]=profile.chipId;bytes[at+13]=0;bytes.fill(0,at+14,at+17);
+  }
+  return bytes;
+}
+for(const profile of targets)test(profile.id+' simulated ROM write and verify',async()=>{
+  const bytes=imageFor(profile);
+  const m={...manifest(profile),sha256:hash('sha256',bytes)};
+  const fake=device(profile,(profile.physicalBytes ?? 4194304)/1048576);
+  const r=await flash(fake.port,m,bytes,{readback:true});
+  assert.equal(r.chip,profile.chip);assert.equal(r.target,profile.id);
+  assert.equal(r.status,'verified');assert.equal(r.writeBytes,bytes.length);
+  assert.equal(r.readbackBytes,bytes.length);assert.equal(fake.writes(),1);
+  assert.equal(r.digests[0].md5,hash('md5',bytes));
+});
+test('generic profiles reject mismatched ROM, partition capacity and boot header before writing',async()=>{
+  const c3=targets.find(p=>p.id==='esp/esp32c3');
+  const c6=targets.find(p=>p.id==='esp/esp32c6');
+  const bytes=imageFor(c3),m={...manifest(c3),sha256:hash('sha256',bytes)};
+  const wrong=device(c3,4,false,"",c6);
+  await assert.rejects(flash(wrong.port,m,bytes),e=>e instanceof FlashError && e.code==='chip.mismatch' && e.stage==='connect');assert.equal(wrong.writes(),0);
+  const small=device(c3,1);
+  await assert.rejects(flash(small.port,m,bytes),/capacity/);assert.equal(small.writes(),0);
+  const constrained=bytes.slice();
+  // Require ECO 3.0 in the app header; the emulated C3 is ECO 0.
+  new DataView(constrained.buffer).setUint16(65536+15,300,true);
+  const older=device(c3,4);
+  await assert.rejects(flash(older.port,{...m,sha256:hash('sha256',constrained)},constrained),/revision/);
+  assert.equal(older.writes(),0);
+  const bad=imageFor(c6);
+  await assert.rejects(flash(small.port,{...m,sha256:hash('sha256',bad)},bad),/layout/);
+  assert.equal(small.writes(),0);
+});
+for(const revision of [200,301,302])test('P4 selects the revision-specific RAM stub '+revision,async()=>{
+  const p=targets.find(p=>p.id==='esp/esp32p4'),bytes=imageFor(p);
+  const result=await flash(device(p,4,false,"",p,revision).port,{...manifest(p),sha256:hash('sha256',bytes)},bytes);
+  assert.equal(result.programmedBytes,bytes.length);
+});
+test('Espressif programming presets are available on every ESP target and 230400 reaches the serial port',async()=>{
+  for(const profile of targets){
+    for(const baud of [115200,230400,460800,921600]){
+      assert.equal(buildPlan({...manifest(profile),baud}).baud,baud);
+    }
+  }
+  const profile=targets.find(p=>p.id==='esp-idf/wio-tracker-l2');
+  const {port}=device(profile,profile.physicalBytes/1048576);
+  const rates=[];
+  const open=port.open.bind(port);
+  port.open=async options=>{rates.push(options.baudRate);return open(options);};
+  const result=await flash(port,{...manifest(profile),baud:230400},image,{readback:true});
+  assert.equal(result.status,'verified');
+  assert.ok(rates.includes(230400));
 });
 test('Physical size mismatch stops before erase or write',async t=>{
   const p=targets.find(x=>x.id.endsWith('reterminal-sticky'));
@@ -128,8 +177,131 @@ test('Aborting during preparation delivers no successful completion event',async
       events.push(e);
       if(e.stage==='prepare')controller.abort(new Error('cancelled by SDK consumer'));
     },
-  }),/cancelled by SDK consumer/);
+  }),e=>e instanceof FlashError && e.code==='operation.cancelled' && e.cause===controller.signal.reason);
   assert.deepEqual(events.map(e=>e.stage),['prepare']);
   assert.equal(logs.at(-1).code,'operation.cancelled');assert.equal(logs.at(-1).level,'warn');
   assert.equal(fake.writes(),0);
+});
+
+for(const profile of targets.filter(p=>p.id.startsWith('esp/') || p.id==='esp-idf/reterminal-sticky'))
+test(profile.id+' quick upgrade writes changed partitions, skips matches and preserves user state',async()=>{
+  const bytes=Buffer.alloc(0x15000,0xff);
+  const headers=Buffer.from(imageFor(profile));
+  headers.copy(bytes,profile.bootOffset,profile.bootOffset,profile.bootOffset+24);
+  headers.copy(bytes,0x10000,0x10000,0x10018);
+  const table=0x8000;
+  const entries=[[0,0,0x10000],[1,2,0x11000],[1,0x82,0x12000]];
+  entries.forEach(([type,subtype,offset],i)=>{
+    const at=table+i*32;
+    bytes.writeUInt16LE(0x50aa,at);bytes[at+2]=type;bytes[at+3]=subtype;
+    bytes.writeUInt32LE(offset,at+4);bytes.writeUInt32LE(4096,at+8);
+  });
+  const footer=table+entries.length*32;
+  bytes.writeUInt16LE(0xebeb,footer);
+  createHash('md5').update(bytes.subarray(table,footer)).digest().copy(bytes,footer+16);
+  bytes[0x11000]=37;
+  const upgradeRanges=[{offset:0x10000,length:4096},{offset:0x12000,length:4096}];
+  const manifestFor=(buf,policy='full-image')=>({...manifest(profile),sizeBytes:buf.length,sha256:hash('sha256',buf),upgradeRanges,writePolicy:policy});
+  const {port,writes}=device(profile,32);
+  await flash(port,manifestFor(bytes),bytes);
+  const upgrade=Buffer.from(bytes);upgrade[0x10020]=7;upgrade[0x11000]=255;
+  const m=manifestFor(upgrade,'quick-upgrade');
+  const before=writes();
+  const first=await flash(port,m,upgrade);
+  assert.equal(first.programmedBytes,4096);assert.equal(first.skippedBytes,4096);
+  assert.equal(first.skippedRanges[0].offset,0x12000);assert.equal(first.preservedBytes,bytes.length-8192);
+  assert.equal(writes(),before+1);
+  await verify(port,{...manifestFor(bytes),writePolicy:'selected-ranges',ranges:[{offset:0x11000,length:4096}]},bytes);
+  const repeat=await flash(port,m,upgrade,{readback:true});
+  assert.equal(repeat.programmedBytes,0);assert.equal(repeat.skippedBytes,8192);assert.equal(repeat.readbackBytes,8192);
+  await assert.rejects(flash(port,{...m,upgradeRanges:[{offset:0x11000,length:4096}]},upgrade),/upgrade ranges/);
+  const bad=Buffer.from(upgrade);bad[table+4095]^=1;
+  await assert.rejects(flash(port,manifestFor(bad,'quick-upgrade'),bad),/installed partition table/);
+  assert.equal(writes(),before+1);
+});
+
+test('ESP32-C2 ECO0 stops before RAM upload or flash',async()=>{
+  const p=targets.find(p=>p.id==='esp/esp32c2'),bytes=imageFor(p);
+  const fake=device(p,4,false,"",p,0);
+  await assert.rejects(flash(fake.port,{...manifest(p),sha256:hash('sha256',bytes)},bytes),/ECO0/);
+  assert.equal(fake.writes(),0);
+});
+
+test('write disconnect reports the active interval and matches the terminal log',async()=>{
+  const p=targets.find(p=>p.id==='esp-idf/wio-tracker-l2');
+  const fake=device(p,16,false,'',p,300,op=>{
+    if(op===0x11)throw Error('private transport detail');
+  });
+  const logs=[];
+  await assert.rejects(flash(fake.port,{...manifest(p),maxRetries:0},image,{onLog:e=>logs.push(e)}),e=>{
+    assert.ok(e instanceof FlashError);
+    assert.equal(e.code,'transport.io');assert.equal(e.stage,'write');assert.equal(e.address,0);
+    assert.equal(e.message.includes('private transport detail'),false);
+    return true;
+  });
+  assert.equal(logs.at(-1).failureCode,'transport.io');
+  assert.equal(logs.at(-1).address,0);
+});
+
+test('verify preserves a device MD5 mismatch when the reset command also fails',async()=>{
+  const p=targets.find(p=>p.id==='esp-idf/wio-tracker-l2');
+  let verified=false;
+  const fake=device(p,16,false,'',p,300,op=>{
+    if(op===0x13)verified=true;
+    if(verified && op===9)throw Error('reset transport failed');
+  });
+  await assert.rejects(verify(fake.port,manifest(p),image),e=>{
+    assert.ok(e instanceof FlashError);assert.equal(e.code,'verify.md5_mismatch');
+    assert.equal(e.stage,'verify');assert.equal(e.address,0);
+    assert.equal(e.cleanup?.code,'reset.failed');assert.equal(e.cleanup?.stage,'reset');
+    return true;
+  });
+});
+
+test('Offline entry points report typed preparation failures',async()=>{
+  const expectFailure = code => e => e instanceof FlashError && e.code===code && e.stage==='prepare';
+  for(const call of [()=>buildPlan({}),()=>parseDeployment({deployment:{blocks:[]}}),()=>targetProfile('unknown')]){
+    assert.throws(call,expectFailure('manifest.invalid'));
+  }
+  assert.throws(()=>validateValues([],null),expectFailure('config.invalid'));
+  await assert.rejects(describeTarget('esp/esp32s3',new Uint8Array([0])),expectFailure('image.invalid'));
+  const p=targets.find(p=>p.id==='esp-idf/wio-tracker-l2');
+  await assert.rejects(verifyArtifact(buildPlan(manifest(p)),new Uint8Array([0])),expectFailure('image.invalid'));
+});
+
+test('an unconfirmed write replays its range once and verifies all bytes through Rust',async()=>{
+  const profile=targets.find(p=>p.id==='esp-idf/wio-tracker-l2');
+  const fake=device(profile,16);
+  const getWritable=Object.getOwnPropertyDescriptor(fake.port,'writable').get;
+  let dropped=false;
+  Object.defineProperty(fake.port,'writable',{get(){
+    const underlying=getWritable.call(this);
+    return new WritableStream({async write(frame){
+      const writer=underlying.getWriter();
+      try{await writer.write(frame);}finally{writer.releaseLock();}
+      if(!dropped && frame[0]===0xc0 && frame[2]===0x11){
+        dropped=true;
+        throw Error('Injected link loss after accepting the data frame');
+      }
+    }});
+  }});
+  const result=await flash(fake.port,{...manifest(profile),maxRetries:1},image,{readback:true});
+  assert.equal(dropped,true);
+  assert.equal(result.rangeReplays,1);
+  assert.equal(fake.writes(),2);
+  assert.equal(result.status,'verified');
+  assert.equal(result.readbackBytes,image.length);
+  assert.equal(result.digests[0].md5,hash('md5',image));
+});
+
+test('Rust refuses protected ESP devices before loading a stub or writing data',async()=>{
+  const profile=targets.find(p=>p.id==='esp-idf/wio-tracker-l2');
+  for(const security of [{flags:1},{crypt:1}]){
+    const commands=[];
+    const fake=device(profile,16,false,'',profile,300,op=>commands.push(op),security);
+    await assert.rejects(flash(fake.port,manifest(profile),image),
+      e=>e instanceof FlashError && e.code==='chip.protected' && e.stage==='connect');
+    assert.equal(commands.includes(5),false);
+    assert.equal(fake.writes(),0);
+  }
 });

@@ -1,0 +1,268 @@
+{
+  "date": "2026-12-02",
+  "board": "reTerminal Sticky",
+  "hardwareRevision": null,
+  "target": "esp-idf/reterminal-sticky",
+  "hubApplication": 13668,
+  "firmwareVersion": "0.3.3",
+  "imageBytes": 16777216,
+  "host": "macOS 26.5.2 arm64",
+  "chrome": "158.0.8127.89",
+  "baud": 921600,
+  "writeBlockBytes": 16384,
+  "timing": "One run per host and policy. Go process launch to exit. Chrome flash click to verified receipt. Application reboot and reader status observed separately.",
+  "qualification": "Physical NOR flash and application observations on this Sticky. C3 and classic ESP32 were unavailable.",
+  "excludedAttempt": "An earlier native full write completed device verification but the Go receipt omitted the chip field. Measurements below were collected after correcting the Go binding.",
+  "runs": [
+    {
+      "host": "Go CLI",
+      "wallMs": 137946.07,
+      "backend": "rust-native-esp32s3",
+      "chip": "ESP32-S3",
+      "writePolicy": "full-image",
+      "status": "verified",
+      "sha256": "65b71cdbfd2b465f661dc058b958bd0ac6e669949da3a6631d62ef4a3130664f",
+      "programmedBytes": 16777216,
+      "skippedBytes": 0,
+      "preservedBytes": 0,
+      "compressedBytes": 8517017,
+      "digests": [
+        {
+          "offset": 0,
+          "length": 16777216,
+          "md5": "3a1a7c75a2b27a12feaf3101dfb810e7"
+        }
+      ],
+      "skippedRanges": [],
+      "retries": 0,
+      "connectionRetries": 0,
+      "frameRetries": 0,
+      "rangeReplays": 0,
+      "readbackRetries": 0,
+      "elapsedMs": 137292.26,
+      "compareMs": 0,
+      "writeMs": 116520.78,
+      "verifyMs": 18989.27
+    },
+    {
+      "host": "Chrome WASM",
+      "wallMs": 139076.8,
+      "backend": "rust-wasm-esp32s3",
+      "chip": "ESP32-S3",
+      "writePolicy": "full-image",
+      "status": "verified",
+      "sha256": "65b71cdbfd2b465f661dc058b958bd0ac6e669949da3a6631d62ef4a3130664f",
+      "programmedBytes": 16777216,
+      "skippedBytes": 0,
+      "preservedBytes": 0,
+      "compressedBytes": 8517017,
+      "digests": [
+        {
+          "length": 16777216,
+          "md5": "3a1a7c75a2b27a12feaf3101dfb810e7",
+          "offset": 0
+        }
+      ],
+      "skippedRanges": [],
+      "retries": 0,
+      "connectionRetries": 0,
+      "frameRetries": 0,
+      "rangeReplays": 0,
+      "readbackRetries": 0,
+      "elapsedMs": 139010.4,
+      "compareMs": 0,
+      "writeMs": 116365.1,
+      "verifyMs": 19077.1
+    },
+    {
+      "host": "Go CLI",
+      "wallMs": 29678.14,
+      "backend": "rust-native-esp32s3",
+      "chip": "ESP32-S3",
+      "writePolicy": "quick-upgrade",
+      "status": "verified",
+      "sha256": "78ec516cbdb1ca5162b7eb9f05f033db865aba7991c72d2dc1524210d9f424f3",
+      "programmedBytes": 1572864,
+      "skippedBytes": 14614528,
+      "preservedBytes": 589824,
+      "compressedBytes": 423919,
+      "digests": [
+        {
+          "offset": 65536,
+          "length": 1572864,
+          "md5": "063da453a740b320d9aaa48956db2f66"
+        },
+        {
+          "offset": 2162688,
+          "length": 14614528,
+          "md5": "5724305fc919114491fa2380ff822e30"
+        }
+      ],
+      "skippedRanges": [
+        {
+          "offset": 2162688,
+          "length": 14614528,
+          "md5": "5724305fc919114491fa2380ff822e30"
+        }
+      ],
+      "retries": 0,
+      "connectionRetries": 0,
+      "frameRetries": 0,
+      "rangeReplays": 0,
+      "readbackRetries": 0,
+      "elapsedMs": 29642.66,
+      "compareMs": 18325.43,
+      "writeMs": 7916.58,
+      "verifyMs": 1804.5
+    },
+    {
+      "host": "Chrome WASM",
+      "wallMs": 30620.6,
+      "backend": "rust-wasm-esp32s3",
+      "chip": "ESP32-S3",
+      "writePolicy": "quick-upgrade",
+      "status": "verified",
+      "sha256": "65b71cdbfd2b465f661dc058b958bd0ac6e669949da3a6631d62ef4a3130664f",
+      "programmedBytes": 1572864,
+      "skippedBytes": 14614528,
+      "preservedBytes": 589824,
+      "compressedBytes": 423916,
+      "digests": [
+        {
+          "length": 1572864,
+          "md5": "547d95a805ad96cd7241d5c9f2d4a9c1",
+          "offset": 65536
+        },
+        {
+          "length": 14614528,
+          "md5": "5724305fc919114491fa2380ff822e30",
+          "offset": 2162688
+        }
+      ],
+      "skippedRanges": [
+        {
+          "length": 14614528,
+          "md5": "5724305fc919114491fa2380ff822e30",
+          "offset": 2162688
+        }
+      ],
+      "retries": 0,
+      "connectionRetries": 0,
+      "frameRetries": 0,
+      "rangeReplays": 0,
+      "readbackRetries": 0,
+      "elapsedMs": 30553.9,
+      "compareMs": 18338.7,
+      "writeMs": 7917.2,
+      "verifyMs": 1811.4
+    }
+  ],
+  "readerStates": {
+    "before": {
+      "appVersion": "0.3.3",
+      "libraryPath": "/library/book.txt",
+      "bookIndex": 0,
+      "currentOffset": 368,
+      "nextOffset": 620,
+      "bookBytes": 711295,
+      "font": 28
+    },
+    "after-go-full": {
+      "appVersion": "0.3.3",
+      "libraryPath": "/library/book.txt",
+      "bookIndex": 0,
+      "currentOffset": 0,
+      "nextOffset": 368,
+      "bookBytes": 711295,
+      "font": 28
+    },
+    "after-web-full": {
+      "appVersion": "0.3.3",
+      "libraryPath": "/library/book.txt",
+      "bookIndex": 0,
+      "currentOffset": 0,
+      "nextOffset": 368,
+      "bookBytes": 711295,
+      "font": 28
+    },
+    "before-upgrade": {
+      "appVersion": "0.3.3",
+      "libraryPath": "/library/book.txt",
+      "bookIndex": 0,
+      "currentOffset": 368,
+      "nextOffset": 620,
+      "bookBytes": 711295,
+      "font": 28
+    },
+    "after-go-quick": {
+      "appVersion": "T0.01",
+      "libraryPath": "/library/book.txt",
+      "bookIndex": 0,
+      "currentOffset": 368,
+      "nextOffset": 620,
+      "bookBytes": 711295,
+      "font": 28
+    },
+    "after-web-quick": {
+      "appVersion": "0.3.3",
+      "libraryPath": "/library/book.txt",
+      "bookIndex": 0,
+      "currentOffset": 368,
+      "nextOffset": 620,
+      "bookBytes": 711295,
+      "font": 28
+    },
+    "restored": {
+      "appVersion": "0.3.3",
+      "libraryPath": "/library/book.txt",
+      "bookIndex": 0,
+      "currentOffset": 368,
+      "nextOffset": 620,
+      "bookBytes": 711295,
+      "font": 28
+    },
+    "after-generic-verify": {
+      "appVersion": "0.3.3",
+      "libraryPath": "/library/book.txt",
+      "bookIndex": 0,
+      "currentOffset": 368,
+      "nextOffset": 620,
+      "bookBytes": 711295,
+      "font": 28
+    }
+  },
+  "genericReadOnlyChecks": [
+    {
+      "target": "esp/esp32s3",
+      "chip": "ESP32-S3",
+      "backend": "rust-native-esp32s3",
+      "operation": "verify",
+      "programmedBytes": 0,
+      "capacityBytes": 33554432,
+      "status": "verified",
+      "digests": [
+        {
+          "offset": 65536,
+          "length": 1572864,
+          "md5": "547d95a805ad96cd7241d5c9f2d4a9c1"
+        }
+      ]
+    },
+    {
+      "target": "esp/esp32s3",
+      "chip": "ESP32-S3",
+      "backend": "rust-wasm-esp32s3",
+      "operation": "verify",
+      "programmedBytes": 0,
+      "capacityBytes": 33554432,
+      "status": "verified",
+      "digests": [
+        {
+          "length": 1572864,
+          "md5": "547d95a805ad96cd7241d5c9f2d4a9c1",
+          "offset": 65536
+        }
+      ]
+    }
+  ]
+}
