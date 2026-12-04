@@ -90,6 +90,16 @@ pub(crate) struct Field {
     #[serde(default)]
     #[allow(dead_code)]
     pub(crate) tooltip: Option<String>,
+    /// 硬件 app-config 约束：透传给 Hub 表单（CLI issue #14）。
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub(crate) max_bytes: Option<i64>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub(crate) minimum: Option<i64>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub(crate) maximum: Option<i64>,
 }
 /// Planned sector interval. The final erase may extend past the final image byte.
 #[derive(Clone, Serialize, Debug)]

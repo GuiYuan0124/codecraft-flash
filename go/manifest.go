@@ -37,6 +37,10 @@ type Field struct {
 	Default  any    `json:"default,omitempty"`
 	// Tooltip 为 Hub v1.2 可选 UI 提示文案，仅展示、不参与下发校验逻辑。
 	Tooltip string `json:"tooltip,omitempty"`
+	// MaxBytes / Minimum / Maximum：硬件 app-config 约束，Hub 透传给前端表单。
+	MaxBytes *int `json:"max_bytes,omitempty"`
+	Minimum  *int `json:"minimum,omitempty"`
+	Maximum  *int `json:"maximum,omitempty"`
 }
 type Manifest struct {
 	Variant         string     `json:"variant,omitempty"`
@@ -142,7 +146,7 @@ func DecodeManifest(data []byte) (Manifest, error) {
 		}
 	}
 	for _, list := range []struct{ key, required, optional string }{
-		{"ranges", "offset length", ""}, {"upgradeRanges", "offset length", ""}, {"precheck_fields", "key name type", "required secret default tooltip"},
+		{"ranges", "offset length", ""}, {"upgradeRanges", "offset length", ""}, {"precheck_fields", "key name type", "required secret default tooltip max_bytes minimum maximum"},
 	} {
 		raw, ok := obj[list.key]
 		if !ok {
