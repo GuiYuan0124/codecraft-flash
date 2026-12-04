@@ -27,6 +27,7 @@ type Provision struct {
 	SchemaVersion int    `json:"schema_version"`
 	BaudRate      int    `json:"baud_rate"`
 }
+// Field 描述烧录后应用配置表单项；未知键由 DecodeManifest 白名单拒绝。
 type Field struct {
 	Key      string `json:"key"`
 	Name     string `json:"name"`
@@ -34,6 +35,8 @@ type Field struct {
 	Secret   bool   `json:"secret,omitempty"`
 	Required bool   `json:"required,omitempty"`
 	Default  any    `json:"default,omitempty"`
+	// Tooltip 为 Hub v1.2 可选 UI 提示文案，仅展示、不参与下发校验逻辑。
+	Tooltip string `json:"tooltip,omitempty"`
 }
 type Manifest struct {
 	Variant         string     `json:"variant,omitempty"`
@@ -139,7 +142,7 @@ func DecodeManifest(data []byte) (Manifest, error) {
 		}
 	}
 	for _, list := range []struct{ key, required, optional string }{
-		{"ranges", "offset length", ""}, {"upgradeRanges", "offset length", ""}, {"precheck_fields", "key name type", "required secret default"},
+		{"ranges", "offset length", ""}, {"upgradeRanges", "offset length", ""}, {"precheck_fields", "key name type", "required secret default tooltip"},
 	} {
 		raw, ok := obj[list.key]
 		if !ok {

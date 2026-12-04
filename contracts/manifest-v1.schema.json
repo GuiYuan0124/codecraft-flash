@@ -221,6 +221,10 @@
               "string",
               "integer"
             ]
+          },
+          "tooltip": {
+            "type": "string",
+            "description": "Optional Hub v1.2 UI hint for the flash configuration form; display-only"
           }
         },
         "additionalProperties": false,

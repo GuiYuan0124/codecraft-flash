@@ -3,6 +3,8 @@ import {resolveDeploymentTarget, espProfile} from './targets.js';
 import {buildPlan, type Manifest} from './plan.js';
 
 // Accept either the SDK manifest or the MCU deployment block produced by the publisher.
+// Hub flash-firmware.config 可含 sensecraft_capabilities（string[]）：广场/CLI 透传元数据。
+// 本函数只投影烧录所需键到 Manifest，不因该键拒绝文档，也不把它写入 Manifest。
 export function parseDeployment(input: unknown): Manifest {
   if (!input || typeof input !== 'object') throw invalidManifest('Expected a JSON object');
   const value = input as Record<string, any>;

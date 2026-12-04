@@ -128,6 +128,13 @@ fn reject_corrupt_field_metadata_and_partial_declarations() {
     assert!(!valid(&m));
     m["precheck_fields"] = json!([field.clone()]);
     assert!(valid(&m));
+    // Hub v1.2：可选 tooltip 合法；未知 Field 键仍被 deny_unknown_fields 拒绝
+    let mut with_tooltip = m.clone();
+    with_tooltip["precheck_fields"][0]["tooltip"] = json!("hint");
+    assert!(valid(&with_tooltip));
+    let mut unknown_key = m.clone();
+    unknown_key["precheck_fields"][0]["info"] = json!("legacy");
+    assert!(!valid(&unknown_key));
     for (k, v) in [
         ("app_id", json!("")),
         ("app_id", json!("a b")),

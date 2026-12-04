@@ -86,6 +86,10 @@ pub(crate) struct Field {
     #[serde(rename = "required")]
     pub(crate) required: Option<bool>,
     pub(crate) default: Option<Value>,
+    /// Hub v1.2：表单字段可选提示文案（仅展示，不影响烧录；保留字段以通过 deny_unknown_fields）。
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub(crate) tooltip: Option<String>,
 }
 /// Planned sector interval. The final erase may extend past the final image byte.
 #[derive(Clone, Serialize, Debug)]

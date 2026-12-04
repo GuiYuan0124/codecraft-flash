@@ -9,6 +9,8 @@ import (
 )
 
 // ReadDeployment accepts an SDK manifest, a CodeCraft release, or a Hub document with one firmware block.
+// Hub flash-firmware.config 可含 sensecraft_capabilities（string[]）：广场/CLI 透传元数据。
+// 本函数只投影烧录所需键到 Manifest，不因该键拒绝文档，也不把它写入 Manifest。
 func ReadDeployment(data []byte) (Manifest, error) {
 	var doc map[string]any
 	if err := json.Unmarshal(data, &doc); err != nil {
