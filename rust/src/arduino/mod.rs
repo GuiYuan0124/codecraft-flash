@@ -1,0 +1,206 @@
+mod image;
+mod protocol;
+#[cfg(test)]
+mod tests;
+use crate::{diagnostics, error, host, monitor};
+use anyhow::{ensure, Result};
+use image::Image;
+use protocol::Loader;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{
+    io::{Read, Write},
+    thread::sleep,
+    time::{Duration, Instant},
+};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Board {
+    Wio,
+    Grove,
+}
+impl Board {
+    fn parse(target: &str) -> Result<Self> {
+        match target {
+            "arduino/wio-terminal" => Ok(Self::Wio),
+            "arduino/grove-beginner-kit" => Ok(Self::Grove),
+            _ => Err(error::INVALID_REQUEST.failure().into()),
+        }
+    }
+    fn block_size(self) -> usize {
+        match self {
+            Self::Wio => 8192,
+            Self::Grove => 128,
+        }
+    }
+    fn chip(self) -> &'static str {
+        match self {
+            Self::Wio => "ATSAMD51P19A",
+            Self::Grove => "ATmega328P",
+        }
+    }
+}
+// Seeeduino:samd 1.8.6 boards.txt and the Wio UF2 board_config.h.
+const WIO_RUNTIME: (u16, u16) = (0x2886, 0x802d);
+const WIO_LOADER: (u16, u16) = (0x2886, 0x002d);
+
+fn touch(path: &str) -> Result<()> {
+    let mut port = host::open_serial(path, 1200)?;
+    host::lines(&mut port, true, false)?;
+    sleep(Duration::from_millis(50));
+    host::lines(&mut port, false, false)?;
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn wait_for_wio(path: &str, serial: Option<&str>) -> Result<String> {
+    let deadline = Instant::now() + Duration::from_secs(8);
+    while Instant::now() < deadline {
+        monitor::poll()?;
+        let candidates: Vec<_> = serialport::available_ports()?
+            .into_iter()
+            .filter(|p| {
+                let serialport::SerialPortType::UsbPort(u) = &p.port_type else {
+                    return false;
+                };
+                (u.vid, u.pid) == WIO_LOADER
+                    && (p.port_name == path
+                        || (serial.is_some()
+                            && u.serial_number.as_deref() == serial
+                            && !(path.starts_with("/dev/cu.")
+                                && p.port_name.starts_with("/dev/tty."))))
+            })
+            .collect();
+        if candidates.len() == 1 {
+            return Ok(candidates[0].port_name.clone());
+        }
+        sleep(Duration::from_millis(100));
+    }
+    Err(error::ARD_RESELECT.failure().into())
+}
+
+pub(crate) fn run(op: &str, target: &str, path: &str, file: &[u8]) -> Result<Value> {
+    let started = Instant::now();
+    let board = Board::parse(target)?;
+    let mut image = Image::parse(board, file)?;
+    let mut result = json!({
+        "target":target,"chip":board.chip(),"firmwareBytes":image.size,
+        "fileBytes":file.len(),"sha256":hex::encode(Sha256::digest(file)),
+        "address":image.blocks[0].address,"blockBytes":board.block_size(),
+        "format":if board==Board::Wio {"bin"} else {"ihex"},
+        "backend":if cfg!(target_arch="wasm32") {"rust-wasm"} else {"rust-native"}
+    });
+    if op == "arduino-inspect" {
+        result["status"] = json!("validated");
+        return Ok(result);
+    }
+    ensure!(
+        matches!(op, "arduino-flash" | "arduino-touch"),
+        error::INVALID_REQUEST.failure()
+    );
+    monitor::begin(image.size, true, false)?;
+    diagnostics::stage("connect", "Connect to the Arduino bootloader");
+    monitor::stage("connect", 0)?;
+    let connect = Instant::now();
+    let selected = if board == Board::Wio {
+        let (id, serial) = host::usb_identity(path)?;
+        if id == WIO_RUNTIME {
+            touch(path)?;
+            if op == "arduino-touch" {
+                result["status"] = json!("bootloader-requested");
+                return Ok(result);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                wait_for_wio(path, serial.as_deref().filter(|s| !s.is_empty()))?
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                let _ = serial;
+                return Err(error::ARD_RESELECT.failure().into());
+            }
+        } else {
+            ensure!(id == WIO_LOADER, error::BRIDGE.failure());
+            path.to_owned()
+        }
+    } else {
+        path.to_owned()
+    };
+    ensure!(op == "arduino-flash", error::INVALID_REQUEST.failure());
+    if board == Board::Wio {
+        ensure!(
+            host::usb_identity(&selected)?.0 == WIO_LOADER,
+            error::BRIDGE.failure()
+        );
+    }
+    let mut port = host::open_serial(&selected, 115200)?;
+    if board == Board::Grove {
+        host::lines(&mut port, false, false)?;
+        sleep(Duration::from_millis(50));
+        host::lines(&mut port, true, true)?;
+        sleep(Duration::from_millis(50));
+    }
+    let mut loader = Loader {
+        board,
+        port: &mut port,
+    };
+    loader.identify()?;
+    result["connectMs"] = json!(connect.elapsed().as_millis() as u64);
+    program(&mut loader, &mut image, &mut result)?;
+    result["elapsedMs"] = json!(started.elapsed().as_millis() as u64);
+    Ok(result)
+}
+
+fn program<P: Read + Write>(
+    loader: &mut Loader<P>,
+    image: &mut Image,
+    result: &mut Value,
+) -> Result<()> {
+    diagnostics::stage("write", "Write application flash");
+    monitor::stage("write", 0)?;
+    let start = Instant::now();
+    let mut confirmed = 0;
+    for block in &mut image.blocks {
+        if block.count != block.bytes.len() {
+            let mut previous = vec![0; block.bytes.len()];
+            loader
+                .read_block(block.address, &mut previous)
+                .map_err(|e| error::at(e, block.address))?;
+            for (i, present) in block.present.iter().enumerate() {
+                if !present {
+                    block.bytes[i] = previous[i];
+                }
+            }
+        }
+        loader
+            .write_block(block.address, &block.bytes)
+            .map_err(|e| error::at(e, block.address))?;
+        confirmed += block.count;
+        monitor::stage("write", confirmed)?;
+    }
+    result["writeMs"] = json!(start.elapsed().as_millis() as u64);
+    let verify = Instant::now();
+    diagnostics::stage("verify", "Read back and compare all written blocks");
+    monitor::stage("verify", 0)?;
+    confirmed = 0;
+    for block in &image.blocks {
+        let mut got = vec![0; block.bytes.len()];
+        loader
+            .read_block(block.address, &mut got)
+            .map_err(|e| error::at(e, block.address))?;
+        if let Some(i) = got.iter().zip(&block.bytes).position(|(a, b)| a != b) {
+            return Err(error::BYTE_MISMATCH.failure().at(block.address + i).into());
+        }
+        confirmed += block.count;
+        monitor::stage("verify", confirmed)?;
+    }
+    result["verifyMs"] = json!(verify.elapsed().as_millis() as u64);
+    diagnostics::stage("reset", "Restart the verified application");
+    monitor::stage("reset", 0)?;
+    loader.reset()?;
+    monitor::stage("done", confirmed)?;
+    result["programmedBytes"] = json!(image.blocks.len() * loader.board.block_size());
+    result["verifiedBytes"] = result["programmedBytes"].clone();
+    result["status"] = json!("verified");
+    Ok(())
+}

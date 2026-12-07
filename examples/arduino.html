@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Arduino 应用烧录 · CodeCraft Flash</title>
+    <style>
+      :root {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        color: #18392f;
+        background: #f4f6f2;
+      }
+      main {
+        max-width: 44rem;
+        margin: 6vh auto;
+        padding: 0 1rem;
+      }
+      section {
+        background: white;
+        border: 1px solid #becbc3;
+        padding: 1.2rem 1.5rem;
+        margin: 1rem 0;
+        border-radius: 0.5rem;
+      }
+      label {
+        display: block;
+        margin: 0.75rem 0;
+      }
+      select,
+      input,
+      button {
+        font: inherit;
+        max-width: 100%;
+      }
+      button {
+        padding: 0.5rem 1rem;
+        color: white;
+        background: #24583f;
+        border: 0;
+        border-radius: 0.3rem;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      progress {
+        width: 100%;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      a {
+        color: #23583e;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a href="./">返回 MCU 烧录台</a>
+      <h1>Arduino 应用烧录</h1>
+      <section>
+        <label
+          >目标设备
+          <select id="board">
+            <option value="arduino/wio-terminal">Wio Terminal</option>
+            <option value="arduino/grove-beginner-kit">
+              Grove Beginner Kit
+            </option>
+          </select></label
+        >
+        <label>应用固件 <input id="file" type="file" accept=".bin" /></label>
+        <p id="guide"></p>
+        <button id="inspect" disabled>校验固件</button>
+        <p id="summary"></p>
+      </section>
+      <section>
+        <button id="flash" disabled>选择设备并烧录</button>
+        <button id="reselect" hidden>选择同一台 Wio 的 bootloader 串口</button>
+        <button id="cancel" disabled>取消</button>
+        <p id="status" role="status">等待固件</p>
+        <progress id="progress" max="100" value="0"></progress>
+        <details>
+          <summary>烧录日志</summary>
+          <pre id="logs"></pre>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="./arduino.js"></script>
+  </body>
+</html>

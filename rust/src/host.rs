@@ -9,23 +9,34 @@ pub(crate) type Port = Box<dyn serialport::SerialPort>;
 pub(crate) type Port = mcu_browser_port::Port;
 
 pub(crate) fn open(path: &str, profile: &Profile, rate: u32) -> Result<(Port, (u16, u16))> {
-    #[cfg(not(target_arch = "wasm32"))]
-    let usb = serialport::available_ports()?
-        .into_iter()
-        .find(|p| p.port_name == path)
-        .and_then(|p| match p.port_type {
-            serialport::SerialPortType::UsbPort(u) => Some((u.vid, u.pid)),
-            _ => None,
-        })
-        .unwrap_or_default();
-    #[cfg(target_arch = "wasm32")]
-    let usb = mcu_browser_port::usb();
+    let usb = usb_identity(path)?.0;
     if let Some(u) = &profile.usb {
         ensure!(
             usb == (u.usb_vendor_id, u.usb_product_id),
             error::BRIDGE.failure()
         );
     }
+    Ok((open_serial(path, rate)?, usb))
+}
+pub(crate) fn usb_identity(path: &str) -> Result<((u16, u16), Option<String>)> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Ok(serialport::available_ports()?
+            .into_iter()
+            .find(|p| p.port_name == path)
+            .and_then(|p| match p.port_type {
+                serialport::SerialPortType::UsbPort(u) => Some(((u.vid, u.pid), u.serial_number)),
+                _ => None,
+            })
+            .unwrap_or_default())
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = path;
+        Ok((mcu_browser_port::usb(), None))
+    }
+}
+pub(crate) fn open_serial(path: &str, rate: u32) -> Result<Port> {
     #[cfg(not(target_arch = "wasm32"))]
     let port = serialport::new(path, rate)
         .dtr_on_open(false)
@@ -37,7 +48,7 @@ pub(crate) fn open(path: &str, profile: &Profile, rate: u32) -> Result<(Port, (u
         let _ = path;
         Port::open(rate).with_context(|| error::PORT_OPEN.failure())?
     };
-    Ok((port, usb))
+    Ok(port)
 }
 pub(crate) fn lines(port: &mut Port, d: bool, r: bool) -> Result<()> {
     #[cfg(not(target_arch = "wasm32"))]

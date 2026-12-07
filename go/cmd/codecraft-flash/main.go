@@ -30,7 +30,10 @@ func logListener(enabled bool) func(flash.LogEvent) {
 
 func run(args []string) (any, error) {
 	if len(args) == 0 {
-		return nil, errors.New("usage: codecraft-flash targets | describe | block | plan | probe | flash | verify | config")
+		return nil, errors.New("usage: codecraft-flash targets | describe | block | plan | probe | flash | verify | config | arduino")
+	}
+	if args[0] == "arduino" {
+		return arduinoCLI(args[1:])
 	}
 	if len(args) == 1 && args[0] == "targets" {
 		return flash.Targets(), nil

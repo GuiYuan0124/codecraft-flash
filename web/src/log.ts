@@ -1,6 +1,6 @@
 import {FlashError, hostFailure} from './errors.js';
 // Timestamps are Unix milliseconds at the point each binding delivers the event.
-export type FlashOperation = 'flash' | 'verify' | 'config';
+export type FlashOperation = 'flash' | 'verify' | 'config' | 'arduino.flash';
 export interface FlashLogEvent {
   timestampMs: number;
   operation: FlashOperation;

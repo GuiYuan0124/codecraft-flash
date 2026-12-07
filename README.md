@@ -4,6 +4,8 @@
 
 Flash a merged ESP firmware image from a Go CLI or a Chrome page. Both clients run the same Rust engine, check the image against its manifest and verify the device's MD5 before resetting the board.
 
+Wio Terminal and Grove Beginner Kit sketch flashing uses the shared Rust core from the Go CLI or Chrome Web Serial.
+
 ## Performance against stock flashers
 
 On one Wio Tracker L2, each tool flashed the same 813,792-byte factory BIN three times over native USB at a configured 115200 baud. All runs verified the device MD5 and reset the board. Times are medians within each interface.

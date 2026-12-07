@@ -2,6 +2,37 @@
 
 [English](README.md) · [项目概览](../../README.zh_CN.md)
 
+## Arduino 应用烧录
+
+选择板型和对应的编译产物。SDK 写入应用覆盖的 Flash 块，逐字节读回通过后请求复位。结果包含文件大小、应用字节数、实际写入块字节数，以及连接、写入、校验耗时。
+
+| 目标 | 固件 | USB 下载接口 | 应用区域 |
+| --- | --- | --- | --- |
+| `arduino/wio-terminal` | `.ino.bin` | 原生 USB SAM-BA，核对板级 VID/PID 和 SAMD51P19A 芯片身份 | `0x4000` 至 `0x7ffff`，8 KiB 擦除块 |
+| `arduino/grove-beginner-kit` | `.ino.hex` | Uno Optiboot，115200 baud，核对 ATmega328P 签名 | `0x7e00` 以下，128 字节页 |
+
+请确认连接的是 2025 年 10 月后的 Grove 套件。其他 Uno 板也可能使用相同的串口桥和 MCU。选择普通 sketch HEX，SDK 会拒绝指向 bootloader 的地址。对于 HEX 空洞和末块中的其他字节，SDK 在擦除前读取，在本次成功写入时恢复。保持供电至校验完成。
+
+```sh
+codecraft-flash arduino inspect --target arduino/wio-terminal display_buttons.ino.bin
+codecraft-flash arduino flash --target arduino/wio-terminal --port PORT --progress --log display_buttons.ino.bin
+codecraft-flash arduino flash --target arduino/grove-beginner-kit --port PORT led_blink.ino.hex
+```
+
+Go 提供 `InspectArduino` 和 `FlashArduino`。静态测试页 `/arduino.html` 使用 `inspectArduino`、`requestArduinoPort`、`flashArduino`，通过 Chrome Web Serial 调用同一 Rust 内核的 WASM 版本。浏览器端在用户点击时打开串口选择框。若连接的是运行中的 Wio，通过 `onBootloaderPort` 在第二次点击时选择重新枚举的串口。也可快速拨动复位开关两次，直接选择 bootloader 串口。Go 用 1200 bps 触发切换后，通过原串口路径或 USB 序列号重新识别。识别超时后，可指定已确认的 bootloader 串口。
+
+Web 的 `portSelectionMs` 单列重选串口耗时，`elapsedMs` 排除该等待和首次授权弹窗。Wio 的 RTL8720DN 无线固件与外部 QSPI 存储独立。Grove 已通过原生与 Chrome 模拟设备测试，真机待验。[Seeed 板级定义](https://github.com/Seeed-Studio/ArduinoCore-samd/blob/master/boards.txt) · [Wio 官方 bootloader](https://github.com/Seeed-Studio/uf2-samdx1/blob/d73dd64/src/sam_ba_monitor.c) · [Arduino Uno 配置](https://github.com/arduino/ArduinoCore-avr/blob/1.8.8/boards.txt)
+
+Wio Terminal 真机搭载原厂 bootloader `d73dd64`，连接 Apple Silicon Mac。两端使用同一份 `display_buttons` 应用，各全刷一次。镜像 59,480 字节，实际写入并逐字节校验 65,536 字节。
+
+| 入口 | 写入 | 校验 | 总耗时 |
+| --- | ---: | ---: | ---: |
+| Go 原生，起始为下载模式 | 674 ms | 160 ms | 850 ms |
+| 桌面 Chrome WASM，起始为应用模式 | 699 ms | 166 ms | 1,168 ms |
+| Seeeduino BOSSA 1.8，起始为下载模式 | 794 ms | 207 ms | 2,570 ms |
+
+BOSSA 报告校验 59,480 字节，总耗时取进程运行时间。SDK 总耗时取烧录操作时间，Chrome 单列用户选择串口的等待。首次通过 Arduino CLI 上传在首块失败，表中 BOSSA 数据来自使用原厂板包参数的一次成功重测。SDK 烧录后已在真机确认屏幕标题和 A 键响应。
+
 ## 构建 CLI 和浏览器页面
 
 从新检出的仓库根目录运行以下命令。原生端已在 macOS arm64、Go 1.24、Rust 1.89 和 C 链接器环境中验证。Web 构建使用 Node 24 和 npm。浏览器需要支持 Web Serial 和 WebAssembly JSPI，真机验收使用 macOS 上的 Chrome 158。

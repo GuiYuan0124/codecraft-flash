@@ -5,6 +5,7 @@ use std::io::{self, Read, Write};
 extern "C" {
     fn usb_id() -> u32;
     fn open_port(baud: u32) -> i32;
+    fn drain_port() -> i32;
     fn close_port() -> i32;
     fn change_rate(baud: u32) -> i32;
     fn set_lines(dtr: u32, rts: u32) -> i32;
@@ -52,6 +53,7 @@ impl Write for Port {
         Ok(bytes.len())
     }
     fn flush(&mut self) -> io::Result<()> {
+        status(unsafe { drain_port() })?;
         Ok(())
     }
 }

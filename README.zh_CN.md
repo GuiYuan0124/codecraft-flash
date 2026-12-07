@@ -4,6 +4,8 @@
 
 通过 Go CLI 或 Chrome 网页烧录 ESP 合并固件。两个入口使用同一份 Rust 内核，按清单核对镜像，在设备端 MD5 校验通过后复位。
 
+Wio Terminal 和 Grove Beginner Kit 的应用烧录使用共享 Rust 内核，支持 Go CLI 和 Chrome Web Serial。
+
 ## 对比原版烧录工具
 
 Wio Tracker L2 使用同一份 813,792 字节工厂 BIN、原生 USB、115200 波特率。每款工具全刷三轮，均完成设备 MD5 校验和复位。表中为各自入口的中位耗时。

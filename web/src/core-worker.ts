@@ -36,6 +36,7 @@ async function execute(data:any){
     const serial={
         usb_id:()=>((data.vid<<16)|data.pid)>>>0,
         open_port:asyncIO(async(rate)=>{remaining=new Uint8Array();await io('open',rate);return 0;}),
+        drain_port:asyncIO(async()=>{await io('drain');return 0;}),
         close_port:asyncIO(async()=>{remaining=new Uint8Array();await io('close');return 0;}),
         change_rate:asyncIO(async(rate)=>{remaining=new Uint8Array();await io('baud',rate);return 0;}),
         set_lines:asyncIO(async(d,r)=>{await io('signals',!!d,!!r);return 0;}),

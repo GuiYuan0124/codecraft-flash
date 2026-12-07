@@ -23,7 +23,9 @@ try {
   await cp(path.join(sdk,'licenses'),notices,{recursive:true});
   for(const name of ['atob-lite','esptool-js','pako','spark-md5'])
     await rm(path.join(notices,name+'.txt'),{force:true});
-  await cp(path.join(root,'examples/index.html'),path.join(destination,'index.html'));
-  await build({entryPoints:[path.join(root,'examples/app.js')],bundle:true,format:'esm',
-    nodePaths:[path.join(temp,'node_modules')],outfile:path.join(destination,'app.js')});
+  for(const page of ['index','arduino'])
+    await cp(path.join(root,'examples',page+'.html'),path.join(destination,page+'.html'));
+  for(const script of ['app','arduino'])
+    await build({entryPoints:[path.join(root,'examples',script+'.js')],bundle:true,format:'esm',
+      nodePaths:[path.join(temp,'node_modules')],outfile:path.join(destination,script+'.js')});
 } finally {await rm(temp,{recursive:true,force:true});}

@@ -28,6 +28,9 @@ fn dispatch_inner(request: &[u8], image: &[u8]) -> Result<Value> {
         !q.port.is_empty() && !q.port.contains("://"),
         error::INVALID_REQUEST.failure()
     );
+    if q.op.starts_with("arduino-") {
+        return crate::arduino::run(&q.op, q.target.as_deref().unwrap_or(""), &q.port, image);
+    }
     let chip_name;
     let mut result = if q.op == "probe" {
         chip_name = plan::chip_name(q.target.as_deref().unwrap_or(""))?;

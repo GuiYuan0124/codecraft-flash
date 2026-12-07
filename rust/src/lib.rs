@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 //! ESP factory programmer for the MCU SDK board catalog.
+mod arduino;
 mod chip;
 pub mod diagnostics;
 pub mod error;

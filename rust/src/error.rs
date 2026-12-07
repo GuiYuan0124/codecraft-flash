@@ -4,6 +4,18 @@ use std::{cell::Cell, fmt, io};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Kind(&'static str, &'static str);
+pub(crate) const ARD_IMAGE: Kind = Kind(
+    "arduino.image_invalid",
+    "Invalid application image or address outside board application flash",
+);
+pub(crate) const ARD_CHIP: Kind = Kind(
+    "arduino.identity_mismatch",
+    "Expected Arduino MCU and compatible bootloader",
+);
+pub(crate) const ARD_RESELECT: Kind = Kind(
+    "arduino.reselect",
+    "Select the same Wio Terminal in bootloader mode",
+);
 const INTERNAL: Kind = Kind("core.internal", "Internal flash SDK error");
 pub(crate) const INVALID_REQUEST: Kind = Kind("request.invalid", "Invalid SDK request");
 pub(crate) const MANIFEST: Kind = Kind("manifest.invalid", "Invalid firmware deployment manifest");

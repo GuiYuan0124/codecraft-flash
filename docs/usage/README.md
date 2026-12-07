@@ -2,6 +2,37 @@
 
 [简体中文](README.zh_CN.md) · [Project overview](../../README.md)
 
+## Arduino application flashing
+
+Choose the declared board and its compiled sketch. The SDK writes each affected flash block and compares every byte read back before requesting a restart. The receipt reports the file size, application bytes, physical block bytes and connection, write and verify times.
+
+| Target | File | USB bootloader | Flash range |
+| --- | --- | --- | --- |
+| `arduino/wio-terminal` | `.ino.bin` | SAM-BA over native USB, board VID/PID and SAMD51P19A identity checked | From `0x4000` through `0x7ffff`, 8 KiB erase blocks |
+| `arduino/grove-beginner-kit` | `.ino.hex` | Uno Optiboot at 115200, ATmega328P signature checked | Below `0x7e00`, 128-byte pages |
+
+Select the post-October-2025 Grove kit explicitly. A USB bridge and AVR signature can also occur on other Uno boards. Choose the ordinary sketch HEX. The SDK rejects bootloader addresses. Gaps and bytes beyond the sketch within a touched block are read before erase and restored during a successful write. Leave power connected until verification finishes.
+
+```sh
+codecraft-flash arduino inspect --target arduino/wio-terminal display_buttons.ino.bin
+codecraft-flash arduino flash --target arduino/wio-terminal --port PORT --progress --log display_buttons.ino.bin
+codecraft-flash arduino flash --target arduino/grove-beginner-kit --port PORT led_blink.ino.hex
+```
+
+Go exposes `InspectArduino` and `FlashArduino`. The static browser demo at `/arduino.html` uses `inspectArduino`, `requestArduinoPort` and `flashArduino` with Chrome Web Serial and the shared Rust/WASM worker. In a browser app, call the port picker from a user gesture. For a running Wio, pass `onBootloaderPort` to let the user select the re-enumerated bootloader via a second click. Alternatively enter its bootloader with two quick reset-switch movements and select the bootloader port directly. Go tries the same port path or USB serial number after its 1200-bps touch. Use the confirmed bootloader port if automatic identification times out.
+
+Web `portSelectionMs` records time spent reselecting a port. `elapsedMs` excludes that prompt and the initial browser chooser. Wio firmware for its RTL8720DN radio and external QSPI storage are separate. Grove is simulator-tested on native and Chrome. [Seeed SAMD board definitions](https://github.com/Seeed-Studio/ArduinoCore-samd/blob/master/boards.txt) · [Wio stock bootloader](https://github.com/Seeed-Studio/uf2-samdx1/blob/d73dd64/src/sam_ba_monitor.c) · [Arduino AVR Uno profile](https://github.com/arduino/ArduinoCore-avr/blob/1.8.8/boards.txt)
+
+Wio Terminal, stock bootloader `d73dd64`, macOS on Apple Silicon. One full `display_buttons` run per client on the same board, 59,480 image bytes, 65,536 bytes programmed and compared.
+
+| Client | Write | Verify | Total |
+| --- | ---: | ---: | ---: |
+| Go native, starting in bootloader | 674 ms | 160 ms | 850 ms |
+| Desktop Chrome WASM, starting in application | 699 ms | 166 ms | 1,168 ms |
+| Seeeduino BOSSA 1.8, starting in bootloader | 794 ms | 207 ms | 2,570 ms |
+
+BOSSA reported verification of 59,480 bytes. Its total is process wall time. The SDK totals are operation times. Chrome excludes human port selection. The first upload through Arduino CLI failed at the first block. The reported BOSSA time comes from a successful retry using the stock board-package flags. After the SDK flash, the screen title and A button were physically confirmed.
+
 ## Build the CLI and browser page
 
 Run these commands from a fresh checkout. The tested native host is macOS arm64 with Go 1.24, Rust 1.89 and a C linker. The Web SDK uses Node 24 with npm. The browser must support Web Serial and WebAssembly JSPI. Chrome 158 on macOS was used for physical acceptance.

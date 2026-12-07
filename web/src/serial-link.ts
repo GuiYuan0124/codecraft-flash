@@ -29,6 +29,7 @@ export class BrowserLink {
      if(this.drainWrites)await new Promise(r=>setTimeout(r,50));
      await this.open(args[0]);return;
    }
+   case 'drain':{const writer=this.port.writable!.getWriter();try{await writer.close();}finally{writer.releaseLock();}return;}
    case 'close': await this.close();return;
    case 'signals':await this.port.setSignals({dataTerminalReady:args[0],requestToSend:args[1]});return;
    case 'read':{
