@@ -3,8 +3,15 @@ import {hasFactoryLayout,imageSha256} from './factory.js';
 import {espProfile, type EspProfile, type TargetID} from './targets.js';
 export type ProgrammingBaud = EspProfile['bauds'][number];
 export interface Region { offset: number; length: number }
-/** 烧录后应用配置表单项；未知键由 object() 白名单拒绝。tooltip 为 Hub v1.2 可选 UI 提示。 */
-export interface Field { key: string; name: string; type: 'string' | 'integer'; required?: boolean; secret?: boolean; default?: string | number; tooltip?: string }
+/**
+ * 烧录后应用配置表单项；未知键由 object() 白名单拒绝。
+ * tooltip：Hub 展示文案；max_bytes/minimum/maximum：硬件 app-config 约束（与 Go/Rust/CLI 透传对齐）。
+ */
+export interface Field {
+  key: string; name: string; type: 'string' | 'integer';
+  required?: boolean; secret?: boolean; default?: string | number; tooltip?: string;
+  max_bytes?: number; minimum?: number; maximum?: number;
+}
 export interface Provision { protocol: 'serial-json-v1'; app_id: string; schema_version: number; baud_rate: number }
 export interface Manifest {
   version: 1; target: TargetID; variant?: string; format: EspProfile['format'];
@@ -29,12 +36,13 @@ function checkProvision(p: Provision | undefined, fields: Field[] | undefined) {
     throw invalidManifest('Invalid application configuration declaration');
   const seen = new Set<string>();
   for (const f of fields) {
-    // tooltip 为可选展示文案；其它未知 Field 键仍拒绝，与 deny_unknown_fields 对齐
-    object(f,['key','name','type','required','secret','default','tooltip']);
+    // tooltip / max_bytes / minimum / maximum 为可选；其它未知键仍拒绝，与 deny_unknown_fields 对齐
+    object(f,['key','name','type','required','secret','default','tooltip','max_bytes','minimum','maximum']);
     if (typeof f.key !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(f.key) || ['constructor','prototype','__proto__'].includes(f.key) || seen.has(f.key) ||
         typeof f.name !== 'string' || !f.name.trim() || !['string','integer'].includes(f.type) ||
         [f.required,f.secret].some(v => v !== undefined && typeof v !== 'boolean') ||
         (f.tooltip !== undefined && typeof f.tooltip !== 'string') ||
+        [f.max_bytes,f.minimum,f.maximum].some(v => v !== undefined && !Number.isSafeInteger(v)) ||
         (f.default !== undefined && (f.secret || (f.type === 'integer' ? !Number.isSafeInteger(f.default) : typeof f.default !== 'string'))))
       throw invalidManifest('Invalid or duplicate application field');
     seen.add(f.key);

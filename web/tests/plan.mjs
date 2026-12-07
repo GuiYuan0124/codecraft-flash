@@ -16,16 +16,25 @@ test('Hub JSON roundtrip and reject erase-all',()=>{
   assert.deepEqual(parseDeployment(d),base);
   d.deployment.blocks[0].config.full_flash=true;assert.throws(()=>parseDeployment(d));
 });
-// Hub v1.2：Field.tooltip 可解析；sensecraft_capabilities 透传不进 Manifest；未知 Field 键仍拒绝
+// Hub v1.2：Field.tooltip / max_bytes / minimum / maximum 可解析；sensecraft_capabilities 透传不进 Manifest；未知 Field 键仍拒绝
 test('Field tooltip and Hub sensecraft_capabilities passthrough',()=>{
   const d=read('../../examples/typed-form-deployment.json');
   d.deployment.blocks[0].config.sensecraft_capabilities=['wifi','serial-json-v1'];
   d.deployment.blocks[0].config.precheck_fields[1].tooltip='2.4GHz SSID';
+  d.deployment.blocks[0].config.precheck_fields[1].max_bytes=32;
+  d.deployment.blocks[0].config.precheck_fields[3].minimum=1;
+  d.deployment.blocks[0].config.precheck_fields[3].maximum=3600;
   const m=parseDeployment(d);
   assert.equal(m.precheck_fields[1].tooltip,'2.4GHz SSID');
+  assert.equal(m.precheck_fields[1].max_bytes,32);
+  assert.equal(m.precheck_fields[3].minimum,1);
+  assert.equal(m.precheck_fields[3].maximum,3600);
   assert.equal('sensecraft_capabilities' in m,false);
+  assert.equal(buildPlan(m).writeBytes>0,true);
   const bad={...m,precheck_fields:[{key:'wifi_ssid',name:'Wi-Fi',type:'string',info:'legacy'}]};
   assert.throws(()=>buildPlan(bad));
+  const badNum={...m,precheck_fields:[{key:'wifi_ssid',name:'Wi-Fi',type:'string',max_bytes:'32'}]};
+  assert.throws(()=>buildPlan(badNum));
 });
 test('Reject wrong source SHA-256 before connecting',async()=>{
   const bytes=new Uint8Array(32);bytes[0]=233;bytes[12]=9;

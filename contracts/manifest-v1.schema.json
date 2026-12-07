@@ -225,6 +225,18 @@
           "tooltip": {
             "type": "string",
             "description": "Optional Hub v1.2 UI hint for the flash configuration form; display-only"
+          },
+          "max_bytes": {
+            "type": "integer",
+            "description": "Optional hardware app-config constraint for string fields; Hub form / CLI passthrough"
+          },
+          "minimum": {
+            "type": "integer",
+            "description": "Optional hardware app-config lower bound for integer fields; Hub form / CLI passthrough"
+          },
+          "maximum": {
+            "type": "integer",
+            "description": "Optional hardware app-config upper bound for integer fields; Hub form / CLI passthrough"
           }
         },
         "additionalProperties": false,
