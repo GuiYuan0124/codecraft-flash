@@ -87,11 +87,11 @@ export PORT=/dev/cu.YOUR_CONFIRMED_PORT
 通过 npm 公共仓库安装 TypeScript 包。在用户点击事件中调用串口选择器，将 `core-worker.js` 和 `core.wasm` 放在同一目录，可用 `workerURL` 指定 Worker 地址。
 
 ```sh
-npm install @sensecraft/codecraft-flash
+npm install @seeed-studio/codecraft-flash
 ```
 
 ```ts
-import { flash, parseDeployment, requestPort } from '@sensecraft/codecraft-flash';
+import { flash, parseDeployment, requestPort } from '@seeed-studio/codecraft-flash';
 
 async function program(deployment: unknown, file: File) {
   const manifest = parseDeployment(deployment);
@@ -107,11 +107,11 @@ async function program(deployment: unknown, file: File) {
 
 ## 接入 Go
 
-安装 `Seeed-Solution` 下的 Go 模块 v0.2.1。macOS 和 Linux 的 arm64、amd64 原生静态库已随模块提供。启用 cgo 并安装 C 编译器。Debian/Ubuntu 还需要 `libudev-dev`。
+安装 `Seeed-Solution` 下的 Go 模块 v0.3.0。macOS 和 Linux 的 arm64、amd64 原生静态库已随模块提供。启用 cgo 并安装 C 编译器。Debian/Ubuntu 还需要 `libudev-dev`。
 
 ```sh
-go get github.com/Seeed-Solution/codecraft-flash/go@v0.2.1
-go install github.com/Seeed-Solution/codecraft-flash/go/cmd/codecraft-flash@v0.2.1
+go get github.com/Seeed-Solution/codecraft-flash/go@v0.3.0
+go install github.com/Seeed-Solution/codecraft-flash/go/cmd/codecraft-flash@v0.3.0
 ```
 
 ```go
@@ -169,7 +169,7 @@ if errors.As(err, &failure) && failure.Code == "verify.md5_mismatch" {
 ```
 
 ```ts
-import { flash, FlashError } from '@sensecraft/codecraft-flash';
+import { flash, FlashError } from '@seeed-studio/codecraft-flash';
 
 try {
   await flash(port, manifest, bytes);

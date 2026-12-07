@@ -1,15 +1,15 @@
-# @sensecraft/codecraft-flash
+# @seeed-studio/codecraft-flash
 
 通过 Web Serial 烧录和校验 ESP 合并固件。TypeScript SDK 在 WebAssembly Worker 中运行共享的 CodeCraft Rust 内核。页面需要安全上下文，浏览器需要支持 Web Serial 和 WebAssembly JSPI。
 
 Wio Terminal 和 Grove Beginner Kit 的应用烧录使用共享 Rust 内核，支持 Go CLI 和 Chrome Web Serial。
 
 ```sh
-npm install @sensecraft/codecraft-flash
+npm install @seeed-studio/codecraft-flash
 ```
 
 ```ts
-import { flash, parseDeployment, requestPort } from '@sensecraft/codecraft-flash';
+import { flash, parseDeployment, requestPort } from '@seeed-studio/codecraft-flash';
 
 async function program(deployment: unknown, file: File) {
   const manifest = parseDeployment(deployment);

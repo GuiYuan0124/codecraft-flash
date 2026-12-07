@@ -1,15 +1,15 @@
-# @sensecraft/codecraft-flash
+# @seeed-studio/codecraft-flash
 
 Flash and verify merged ESP firmware images over Web Serial. The TypeScript SDK runs the shared CodeCraft Rust engine in a WebAssembly worker. It requires a secure context and a browser with Web Serial and WebAssembly JSPI support.
 
 Wio Terminal and Grove Beginner Kit sketch flashing uses the shared Rust core from the Go CLI or Chrome Web Serial.
 
 ```sh
-npm install @sensecraft/codecraft-flash
+npm install @seeed-studio/codecraft-flash
 ```
 
 ```ts
-import { flash, parseDeployment, requestPort } from '@sensecraft/codecraft-flash';
+import { flash, parseDeployment, requestPort } from '@seeed-studio/codecraft-flash';
 
 async function program(deployment: unknown, file: File) {
   const manifest = parseDeployment(deployment);

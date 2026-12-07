@@ -1,6 +1,6 @@
 {
-  "name": "@sensecraft/codecraft-flash",
-  "version": "0.2.1",
+  "name": "@seeed-studio/codecraft-flash",
+  "version": "0.3.0",
   "type": "module",
   "exports": {
     ".": {
@@ -33,7 +33,6 @@
   "description": "ESP-family firmware flashing and verification over Web Serial using the CodeCraft Rust core",
   "license": "Apache-2.0",
   "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org"
+    "access": "public"
   }
 }

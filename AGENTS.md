@@ -11,7 +11,7 @@ Go native and browser WebAssembly use the Rust core for ESP programming. Ship a 
 
 ## SDK releases
 
-- Publish every SDK release to the public npm registry as `@sensecraft/codecraft-flash`. Match the version in `web/package.json` and its lockfile to the GitHub release tag and the Go module tag (`vX.Y.Z` and `go/vX.Y.Z`).
+- Publish every SDK release to the public npm registry as `@seeed-studio/codecraft-flash`. Match the version in `web/package.json` and its lockfile to the GitHub release tag and the Go module tag (`vX.Y.Z` and `go/vX.Y.Z`).
 - Run `npm pack` in `web/`. Test the packed archive and publish that archive with `npm publish <archive.tgz> --access public --registry=https://registry.npmjs.org`. Use the `latest` dist-tag for a stable release and `next` for a prerelease. Use the same tested archive for any GitHub Release attachment.
 - Before reporting a release complete, check the published version, dist-tag and `dist.integrity` against the tested archive. Install the exact version by package name in a clean consumer project and verify the SDK import, worker and WASM. If authentication or publication fails, report npm publication as pending.
-- In user-facing READMEs and usage guides, use `npm install @sensecraft/codecraft-flash`. In version-specific release notes, use `npm install @sensecraft/codecraft-flash@X.Y.Z`.
+- In user-facing READMEs and usage guides, use `npm install @seeed-studio/codecraft-flash`. In version-specific release notes, use `npm install @seeed-studio/codecraft-flash@X.Y.Z`.

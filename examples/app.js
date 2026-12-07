@@ -1,4 +1,4 @@
-import {FlashError,buildPlan,parseDeployment,flash,verify,configure,validateValues,requestPort,grantedPorts,espProfile,targets,describeTarget} from '@sensecraft/codecraft-flash';
+import {FlashError,buildPlan,parseDeployment,flash,verify,configure,validateValues,requestPort,grantedPorts,espProfile,targets,describeTarget} from '@seeed-studio/codecraft-flash';
 import example from './watcher-deployment.json';
 const $=id=>document.getElementById(id);
 const hex=n=>'0x'+n.toString(16);

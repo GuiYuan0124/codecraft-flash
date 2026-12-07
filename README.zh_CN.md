@@ -33,8 +33,8 @@ Watcher 指定镜像共 12,482,033 字节。3 Mbaud 三轮全刷的中位数为�
 Go SDK 支持 macOS 和 Linux 的 arm64、amd64。原生烧录需要 cgo 和 C 编译器。Linux 还需要 libudev 开发文件。通过 npm 公共仓库安装 TypeScript 包。
 
 ```sh
-go get github.com/Seeed-Solution/codecraft-flash/go@v0.2.1
-npm install @sensecraft/codecraft-flash
+go get github.com/Seeed-Solution/codecraft-flash/go@v0.3.0
+npm install @seeed-studio/codecraft-flash
 ```
 
 ## 快速开始
@@ -54,7 +54,7 @@ bash scripts/build-native.sh
 ./dist/codecraft-flash flash --port "$PORT" --progress manifest.json firmware.bin
 ```
 
-[使用指南](docs/usage/README.zh_CN.md)提供浏览器测试页面启动方式、**`@sensecraft/codecraft-flash`** 安装、Go SDK 接入、日志、逐字节读回和应用配置示例。
+[使用指南](docs/usage/README.zh_CN.md)提供浏览器测试页面启动方式、**`@seeed-studio/codecraft-flash`** 安装、Go SDK 接入、日志、逐字节读回和应用配置示例。
 
 ## 设备覆盖范围
 

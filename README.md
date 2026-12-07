@@ -33,8 +33,8 @@ On the 12,482,033-byte Watcher image at 3 Mbaud, median full-flash time across t
 The Go SDK includes native cores for macOS and Linux on arm64 and amd64. Native flashing requires cgo and a C compiler. Linux also needs the libudev development files. Install the TypeScript package from the public npm registry.
 
 ```sh
-go get github.com/Seeed-Solution/codecraft-flash/go@v0.2.1
-npm install @sensecraft/codecraft-flash
+go get github.com/Seeed-Solution/codecraft-flash/go@v0.3.0
+npm install @seeed-studio/codecraft-flash
 ```
 
 ## Quick start
@@ -54,7 +54,7 @@ After confirming the board and its serial port, set `PORT` and run:
 ./dist/codecraft-flash flash --port "$PORT" --progress manifest.json firmware.bin
 ```
 
-The [usage guide](docs/usage/README.md) covers the browser test page, installation of **`@sensecraft/codecraft-flash`**, the Go SDK, logging, readback and application configuration.
+The [usage guide](docs/usage/README.md) covers the browser test page, installation of **`@seeed-studio/codecraft-flash`**, the Go SDK, logging, readback and application configuration.
 
 ## Device coverage
 

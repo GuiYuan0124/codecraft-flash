@@ -87,11 +87,11 @@ The percentage estimates overall work using six units per byte for writing or op
 Install the TypeScript package from the public npm registry. Call the port picker from a user click. Serve `core-worker.js` and `core.wasm` together and pass `workerURL` if the worker is served from a custom URL.
 
 ```sh
-npm install @sensecraft/codecraft-flash
+npm install @seeed-studio/codecraft-flash
 ```
 
 ```ts
-import { flash, parseDeployment, requestPort } from '@sensecraft/codecraft-flash';
+import { flash, parseDeployment, requestPort } from '@seeed-studio/codecraft-flash';
 
 async function program(deployment: unknown, file: File) {
   const manifest = parseDeployment(deployment);
@@ -107,11 +107,11 @@ async function program(deployment: unknown, file: File) {
 
 ## Integrate Go
 
-Install v0.2.1 from the `Seeed-Solution` module. It includes native archives for macOS and Linux on arm64 and amd64. Enable cgo and install a C compiler. On Debian or Ubuntu, install `libudev-dev`.
+Install v0.3.0 from the `Seeed-Solution` module. It includes native archives for macOS and Linux on arm64 and amd64. Enable cgo and install a C compiler. On Debian or Ubuntu, install `libudev-dev`.
 
 ```sh
-go get github.com/Seeed-Solution/codecraft-flash/go@v0.2.1
-go install github.com/Seeed-Solution/codecraft-flash/go/cmd/codecraft-flash@v0.2.1
+go get github.com/Seeed-Solution/codecraft-flash/go@v0.3.0
+go install github.com/Seeed-Solution/codecraft-flash/go/cmd/codecraft-flash@v0.3.0
 ```
 
 ```go
@@ -169,7 +169,7 @@ if errors.As(err, &failure) && failure.Code == "verify.md5_mismatch" {
 ```
 
 ```ts
-import { flash, FlashError } from '@sensecraft/codecraft-flash';
+import { flash, FlashError } from '@seeed-studio/codecraft-flash';
 
 try {
   await flash(port, manifest, bytes);
