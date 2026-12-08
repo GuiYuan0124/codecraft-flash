@@ -111,12 +111,15 @@ export function withResolvedVariant(manifest: Manifest): Manifest {
   return {...manifest, variant};
 }
 export async function verifyArtifact(plan: ReturnType<typeof buildPlan>, bytes: Uint8Array<ArrayBuffer>) {
+  // 体积 / 哈希 / 厂测布局分码，与 Rust validate 对齐，便于主机区分回退与硬错误。
   if (bytes.length !== plan.sizeBytes)
-    throw hostFailure('image.invalid','prepare','Image size mismatch');
-  if (await imageSha256(bytes) !== plan.sha256) throw hostFailure('image.invalid','prepare','Firmware SHA-256 mismatch');
+    throw hostFailure('image.size_mismatch','prepare','Image size mismatch');
+  if (await imageSha256(bytes) !== plan.sha256)
+    throw hostFailure('image.sha256_mismatch','prepare','Firmware SHA-256 mismatch');
   // 仅「address===0 + full-image」厂测合并包才校验 boot/分区表/app 布局。
   // Muse flashSegments 的 @0 boot 段是 selected-ranges，只验 size/sha，不要求像整包。
   if (plan.address !== 0 || plan.writePolicy !== 'full-image') return;
   const board = espProfile(plan.target);
-  if (!hasFactoryLayout(bytes,board.layoutBytes,board.chipId,board.bootOffset)) throw hostFailure('image.invalid','prepare','Expected a merged factory BIN containing a partition table and application');
+  if (!hasFactoryLayout(bytes,board.layoutBytes,board.chipId,board.bootOffset))
+    throw hostFailure('image.factory_layout_mismatch','prepare','Expected a merged factory BIN containing a partition table and application');
 }

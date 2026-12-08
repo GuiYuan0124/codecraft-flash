@@ -68,10 +68,10 @@ export async function flashSegments(
       data = seg.data;
       sha256 = seg.sha256 ?? (await imageSha256(data as Uint8Array<ArrayBuffer>));
       if (seg.sizeBytes !== undefined && seg.sizeBytes !== data.length) {
-        throw hostFailure('image.invalid', 'prepare', `segment[${i}] sizeBytes mismatch`);
+        throw hostFailure('image.size_mismatch', 'prepare', `segment[${i}] sizeBytes mismatch`);
       }
       if (seg.sha256 && seg.sha256 !== sha256) {
-        throw hostFailure('image.invalid', 'prepare', `segment[${i}] sha256 mismatch`);
+        throw hostFailure('image.sha256_mismatch', 'prepare', `segment[${i}] sha256 mismatch`);
       }
     } else {
       throw hostFailure(

@@ -64,6 +64,13 @@ export PORT=/dev/cu.YOUR_CONFIRMED_PORT
 
 The manifest binds the board, variant where required, file size, SHA-256, address and baud. Full mode programs the entire input, including padding, from address zero. Erase covers the touched sectors. Data in those sectors can be overwritten. The input must be a merged factory image containing the partition table and application.
 
+### App-region and Muse segment contract (E100x `0x90000`)
+
+- `address` is the absolute chip flash start (for example E1001/E1002 app region `0x90000`).
+- `ranges[].offset` / `length` are **offsets inside the BIN file**, not flash addresses. A whole app/segment package is `{ offset: 0, length: sizeBytes }`. Do **not** put `0x90000` into `ranges.offset`.
+- Factory-layout checks run only when `address === 0` and `writePolicy === "full-image"`. Non-zero addresses, or Muse `flashSegments` using `selected-ranges`, validate alignment, size and SHA-256 only.
+- Hosts may keep using esptool for small app packages; to program `0x90000` via CodeCraft, follow the `address` / `ranges` split above.
+
 In Chrome, paste a complete deployment JSON or SDK manifest, select the matching BIN and click the flash button. With only a factory BIN, select the target and generate a manifest on the page. Under advanced options, change baud, block size, retry limit or select explicit Flash ranges. Range offsets refer to positions in the original BIN. Start each range on a 4 KiB boundary. An end before the end of the file must be aligned too. See the [manifest schema](../../contracts/manifest-v1.schema.json).
 
 The programming menu offers 115200, 230400, 460800 and 921600 baud for every supported ESP target. Watcher also offers 2000000 and 3000000 on its bottom ESP port. Loading a manifest selects its programming rate. With a local BIN, selecting the board shows its default rate and the available alternatives. [Espressif programming menu](https://espressif.github.io/esptool-js/)
@@ -155,7 +162,10 @@ Go's Rust-backed flash, verify, probe and configure calls return a `*flash.Flash
 | Code | What the caller can do |
 | --- | --- |
 | `chip.mismatch` | Select the target matching the connected chip. |
-| `image.invalid` | Check the firmware file against its deployment manifest. |
+| `image.size_mismatch` | Check BIN length against manifest `sizeBytes`. |
+| `image.sha256_mismatch` | Check BIN against manifest SHA-256. |
+| `image.factory_layout_mismatch` | Merged factory image missing boot/partition/app; Muse multi-segment should not hit this (`selected-ranges`). May fall back to esptool. |
+| `image.invalid` | Other image problems (missing file, read failure, …). |
 | `transport.io`, `transport.timeout` | Check the serial connection and use the reported stage and offset to diagnose the transfer. |
 | `verify.md5_mismatch` | Treat the indicated flash range as unverified. |
 | `config.persistence_failed`, `config.readback_mismatch` | Report configuration failure separately from completed firmware programming. |
@@ -182,4 +192,4 @@ try {
 }
 ```
 
-Terminal diagnostics keep `operation.failed` or `operation.cancelled` in `code` and expose the specific `failureCode`. Offline planning uses the same error type. Invalid manifests return `manifest.invalid` in the `prepare` stage, and invalid firmware bytes return `image.invalid`. The native and WASM ABI return exactly one member, `result` on success or `failure` on error.
+Terminal diagnostics keep `operation.failed` or `operation.cancelled` in `code` and expose the specific `failureCode`. Offline planning uses the same error type. Invalid manifests return `manifest.invalid` in the `prepare` stage. Firmware prepare failures use `image.size_mismatch`, `image.sha256_mismatch`, `image.factory_layout_mismatch`, or generic `image.invalid`. The native and WASM ABI return exactly one member, `result` on success or `failure` on error.

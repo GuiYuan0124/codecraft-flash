@@ -63,7 +63,7 @@ func TestOfflineFailuresAreTyped(t *testing.T) {
 		{"deploy", "manifest.invalid", func() error { _, e := ReadDeployment([]byte("{")); return e }},
 		{"decode", "manifest.invalid", func() error { _, e := DecodeManifest([]byte(`{"version":1,"not-a-public-field":true}`)); return e }},
 		{"target", "manifest.invalid", func() error { _, e := LookupTarget("unknown"); return e }},
-		{"image", "image.invalid", func() error { _, e := DescribeTarget("esp/esp32s3", "", bytes.NewReader([]byte{0}), 0); return e }},
+		{"image", "image.factory_layout_mismatch", func() error { _, e := DescribeTarget("esp/esp32s3", "", bytes.NewReader([]byte{0}), 0); return e }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var failure *FlashError

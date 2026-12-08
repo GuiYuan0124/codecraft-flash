@@ -64,6 +64,13 @@ export PORT=/dev/cu.YOUR_CONFIRMED_PORT
 
 清单绑定板型、适用的变体、大小、SHA-256、起始地址和波特率。全量模式从地址零写入整个文件，包含填充字节。擦除覆盖所有触及的扇区，原有数据可能被覆盖。输入须为包含分区表与应用的合并工厂镜像。
 
+### 应用区与 Muse 多段契约（E100x `0x90000` 等）
+
+- `address`：芯片绝对写起始（如 E1001/E1002 应用区 `0x90000`）。
+- `ranges[].offset` / `length`：**BIN 文件内**偏移与长度，不是 Flash 地址。整段应用包应为 `{ offset: 0, length: sizeBytes }`；**不要**把 `0x90000` 填进 `ranges.offset`。
+- 厂测合并布局校验仅在 `address === 0` 且 `writePolicy === "full-image"` 时执行。非 0 地址，或 Muse `flashSegments` 使用的 `selected-ranges`，只校验对齐、体积与 SHA-256。
+- 主机若只需写应用小包，可继续走 esptool；要用 CodeCraft 写 `0x90000`，须遵守上述 `address` / `ranges` 分工。
+
 在 Chrome 中粘贴完整部署 JSON 或 SDK 清单，选取对应 BIN，点击「全量烧录」。只有 BIN 时，可以在页面选择板型并生成清单。高级模式支持修改波特率、块大小、重试次数，或选择局部 Flash 区间。区间偏移与原始 BIN 中的偏移相同。起点须按 4 KiB 对齐，终点如果不是文件末尾也须对齐。[清单格式](../../contracts/manifest-v1.schema.json)
 
 所有已支持的 ESP 板型均可选择 115200、230400、460800 和 921600 baud。Watcher 底部 ESP 接口另有 2000000 和 3000000 两档。粘贴清单后选中清单指定的速率。使用本地 BIN 时，选板即可查看默认速率和其他可选档位。[乐鑫官方烧录页面](https://espressif.github.io/esptool-js/)
@@ -155,7 +162,10 @@ Go 的 Rust 烧录、校验、识别和配置接口返回 `*flash.FlashError`。
 | 错误码 | 调用方处理 |
 | --- | --- |
 | `chip.mismatch` | 提示选择与当前芯片匹配的目标。 |
-| `image.invalid` | 核对固件文件和部署清单。 |
+| `image.size_mismatch` | 核对 BIN 体积与清单 `sizeBytes`。 |
+| `image.sha256_mismatch` | 核对 BIN 与清单 SHA-256。 |
+| `image.factory_layout_mismatch` | 厂测合并包缺 boot/分区表/app；Muse 多段不应出现此码（应走 `selected-ranges`）。可回退 esptool。 |
+| `image.invalid` | 其它镜像问题（缺文件、读失败等）。 |
 | `transport.io`、`transport.timeout` | 检查串口连接，结合阶段和偏移定位中断点。 |
 | `verify.md5_mismatch` | 将对应 Flash 区间标记为校验失败。 |
 | `config.persistence_failed`、`config.readback_mismatch` | 单独展示配置失败，保留已完成的固件烧录结果。 |
@@ -182,4 +192,4 @@ try {
 }
 ```
 
-终止日志的 `code` 为 `operation.failed` 或 `operation.cancelled`，`failureCode` 给出具体原因。离线计划使用同一错误类型。无效清单返回 `manifest.invalid`，无效固件返回 `image.invalid`，阶段均为 `prepare`。原生和 WASM 的 ABI 成功时返回 `result`，失败时返回结构化 `failure`。
+终止日志的 `code` 为 `operation.failed` 或 `operation.cancelled`，`failureCode` 给出具体原因。离线计划使用同一错误类型。无效清单返回 `manifest.invalid`。固件 prepare 失败使用 `image.size_mismatch` / `image.sha256_mismatch` / `image.factory_layout_mismatch`，或泛化的 `image.invalid`，阶段均为 `prepare`。原生和 WASM 的 ABI 成功时返回 `result`，失败时返回结构化 `failure`。

@@ -80,7 +80,8 @@ export const deviceFlashProfiles: readonly DeviceFlashProfile[] = [
     museCapable: true,
     museSegments: MUSE_FIVE,
     fullFlash: 'default-on',
-    notesZh: '未勾 Muse 仅应用区 0x90000；全量=擦盘+出厂引导/分区+应用',
+    // address=0x90000 为芯片起始；ranges 须用 BIN 内 0..size，勿把 0x90000 写入 ranges.offset
+    notesZh: '未勾 Muse 仅应用区 0x90000；全量=擦盘+出厂引导/分区+应用；ranges 为文件内偏移',
   },
   {
     name: 'reTerminal E1002',

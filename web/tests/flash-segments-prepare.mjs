@@ -66,7 +66,7 @@ test('Muse 五段 prepare：@0 boot 用 selected-ranges 可通过 buildPlan/veri
   }
 });
 
-test('address===0 + full-image 仍要求厂测 layout', async () => {
+test('address===0 + full-image 仍要求厂测 layout，且错误码为 factory_layout_mismatch', async () => {
   const bytes = new Uint8Array(4096);
   bytes[0] = 0x11;
   const profile = espProfile(E1001);
@@ -82,7 +82,35 @@ test('address===0 + full-image 仍要求厂测 layout', async () => {
     erasePolicy: 'touched-sectors',
   };
   const plan = buildPlan(m);
-  await assert.rejects(verifyArtifact(plan, bytes), /factory|merged|layout|invalid/i);
+  await assert.rejects(
+    verifyArtifact(plan, bytes),
+    (err) => err?.code === 'image.factory_layout_mismatch',
+  );
+});
+
+test('verifyArtifact：size / sha256 分码', async () => {
+  const bytes = new Uint8Array(4096);
+  bytes[0] = 0x22;
+  const profile = espProfile(E1001);
+  const base = {
+    version: 1,
+    target: E1001,
+    format: profile.format,
+    address: 0x90000,
+    sizeBytes: bytes.length,
+    sha256: sha256Hex(bytes),
+    baud: profile.defaultBaud,
+    writePolicy: 'full-image',
+    erasePolicy: 'touched-sectors',
+  };
+  await assert.rejects(
+    verifyArtifact(buildPlan({...base, sizeBytes: 8192}), bytes),
+    (err) => err?.code === 'image.size_mismatch',
+  );
+  await assert.rejects(
+    verifyArtifact(buildPlan({...base, sha256: 'ab'.repeat(32)}), bytes),
+    (err) => err?.code === 'image.sha256_mismatch',
+  );
 });
 
 test('flashSegments：E1001 Muse 形请求 prepare 不因 layout 在连口前失败', async () => {

@@ -19,9 +19,14 @@ pub(crate) const ARD_RESELECT: Kind = Kind(
 const INTERNAL: Kind = Kind("core.internal", "Internal flash SDK error");
 pub(crate) const INVALID_REQUEST: Kind = Kind("request.invalid", "Invalid SDK request");
 pub(crate) const MANIFEST: Kind = Kind("manifest.invalid", "Invalid firmware deployment manifest");
-pub(crate) const IMAGE: Kind = Kind(
-    "image.invalid",
-    "BIN size, SHA-256 or factory layout mismatch",
+/// 泛化镜像错误（Go/Web 缺文件、读失败等仍用此码）；Rust validate 用下方分码。
+#[allow(dead_code)]
+pub(crate) const IMAGE: Kind = Kind("image.invalid", "Invalid firmware image");
+pub(crate) const IMAGE_SIZE: Kind = Kind("image.size_mismatch", "BIN size mismatch");
+pub(crate) const IMAGE_SHA256: Kind = Kind("image.sha256_mismatch", "Firmware SHA-256 mismatch");
+pub(crate) const IMAGE_FACTORY: Kind = Kind(
+    "image.factory_layout_mismatch",
+    "Expected a merged factory BIN with bootloader, partition table and application",
 );
 pub(crate) const INCOMPATIBLE: Kind = Kind(
     "image.incompatible",

@@ -95,7 +95,8 @@ func DescribeTarget(target, variant string, image io.Reader, baud int) (Manifest
 		return Manifest{}, hostError("image.invalid", "prepare", "Could not read the firmware image", err)
 	}
 	if len(data) > profile.LayoutBytes || !hasFactoryLayout(data, profile) {
-		return Manifest{}, hostError("image.invalid", "prepare", "Expected a complete target-matched ESP image with bootloader, partition table and application", nil)
+		// 与 Rust/Web 分码对齐：厂测布局失败单独码，便于主机区分回退与硬错误。
+		return Manifest{}, hostError("image.factory_layout_mismatch", "prepare", "Expected a complete target-matched ESP image with bootloader, partition table and application", nil)
 	}
 	digest := sha256.Sum256(data)
 	m := Manifest{Version: 1, Target: target, Variant: variant, Format: profile.Format, SizeBytes: len(data), SHA256: hex.EncodeToString(digest[:]), Baud: baud, WritePolicy: "full-image", ErasePolicy: "touched-sectors"}

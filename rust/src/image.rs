@@ -122,16 +122,21 @@ pub(crate) fn upgrade_table(image: &[u8], plan: &Plan) -> Result<usize> {
 }
 pub(crate) fn validate(image: &[u8], p: &Plan) -> Result<()> {
     let board = profile(&p.target)?;
+    // 体积 / 哈希 / 厂测布局分码，主机可据此决定回退 esptool 还是直接报错。
+    ensure!(
+        image.len() == p.size_bytes,
+        error::IMAGE_SIZE.failure()
+    );
+    ensure!(
+        hex::encode(Sha256::digest(image)) == p.sha256,
+        error::IMAGE_SHA256.failure()
+    );
     // 仅 address==0 且 full-image 的厂测合并包才要求 boot/分区表/app 布局。
     // Muse 多段里 @0 的 bootloader 走 selected-ranges，只验 size/sha，避免误拒。
     let need_factory = p.address == 0 && p.write_policy == "full-image";
-    let layout_ok = !need_factory || factory(image, board.layout_bytes, &board, None);
-    ensure!(
-        image.len() == p.size_bytes
-            && hex::encode(Sha256::digest(image)) == p.sha256
-            && layout_ok,
-        error::IMAGE.failure()
-    );
+    if need_factory && !factory(image, board.layout_bytes, &board, None) {
+        return Err(error::IMAGE_FACTORY.failure().into());
+    }
     Ok(())
 }
 /// One independently replayable compressed NOR write.
@@ -278,6 +283,31 @@ mod tests {
             "writePolicy":"full-image","erasePolicy":"touched-sectors"
         });
         let full_plan = crate::plan::parse(&serde_json::to_vec(&full).unwrap()).unwrap();
-        assert!(validate(&data, &full_plan).is_err());
+        let err = validate(&data, &full_plan).unwrap_err();
+        let f = error::FlashError::classify(&err);
+        assert_eq!(f.code, "image.factory_layout_mismatch");
+    }
+
+    #[test]
+    fn validate_splits_size_and_sha_codes() {
+        let data = vec![0u8; 4096];
+        let sha = hex::encode(Sha256::digest(&data));
+        let base = serde_json::json!({
+            "version":1,"target":"esp-idf/reterminal-e1001","format":"esp32s3-factory-bin",
+            "address":0x90000,"sizeBytes":4096,"sha256":sha,"baud":115200,
+            "writePolicy":"full-image","erasePolicy":"touched-sectors"
+        });
+        let mut bad_size = base.clone();
+        bad_size["sizeBytes"] = serde_json::json!(8192);
+        // sizeBytes 与文件不符时，plan 仍可解析（plan 不管文件），validate 报 size。
+        let p_size = crate::plan::parse(&serde_json::to_vec(&bad_size).unwrap()).unwrap();
+        let e_size = error::FlashError::classify(&validate(&data, &p_size).unwrap_err());
+        assert_eq!(e_size.code, "image.size_mismatch");
+
+        let mut bad_sha = base;
+        bad_sha["sha256"] = serde_json::json!("ab".repeat(32));
+        let p_sha = crate::plan::parse(&serde_json::to_vec(&bad_sha).unwrap()).unwrap();
+        let e_sha = error::FlashError::classify(&validate(&data, &p_sha).unwrap_err());
+        assert_eq!(e_sha.code, "image.sha256_mismatch");
     }
 }

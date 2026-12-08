@@ -287,9 +287,10 @@ test('Offline entry points report typed preparation failures',async()=>{
     assert.throws(call,expectFailure('manifest.invalid'));
   }
   assert.throws(()=>validateValues([],null),expectFailure('config.invalid'));
-  await assert.rejects(describeTarget('esp/esp32s3',new Uint8Array([0])),expectFailure('image.invalid'));
+  await assert.rejects(describeTarget('esp/esp32s3',new Uint8Array([0])),expectFailure('image.factory_layout_mismatch'));
   const p=targets.find(p=>p.id==='esp-idf/wio-tracker-l2');
-  await assert.rejects(verifyArtifact(buildPlan(manifest(p)),new Uint8Array([0])),expectFailure('image.invalid'));
+  // 体积先于哈希/布局检查，短缓冲命中 size_mismatch
+  await assert.rejects(verifyArtifact(buildPlan(manifest(p)),new Uint8Array([0])),expectFailure('image.size_mismatch'));
 });
 
 test('an unconfirmed write replays its range once and verifies all bytes through Rust',async()=>{

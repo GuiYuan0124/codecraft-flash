@@ -34,7 +34,7 @@ async function execute(port:SerialPort,manifest:Manifest,input:Uint8Array,opts:F
    // 传入 WASM 的 manifest 也必须带上解析后的 variant，不能只在 JS buildPlan 返回值里补。
    const normalized = withResolvedVariant(manifest);
    const plan = buildPlan(normalized);
-   if(input.length!==plan.sizeBytes)throw hostFailure('image.invalid','prepare','Image size mismatch');
+   if(input.length!==plan.sizeBytes)throw hostFailure('image.size_mismatch','prepare','Image size mismatch');
    if(!matchesPort(espProfile(plan.target),port))throw hostFailure('transport.bridge_mismatch','connect','Serial bridge mismatch');
    const request={op,port:'web-serial',manifest:normalized,readback:!!opts.readback,writeBlockBytes:opts.writeBlockBytes};
    return runCore<FlashResult>(port, request, input, opts, emit);

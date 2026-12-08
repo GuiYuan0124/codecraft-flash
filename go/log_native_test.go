@@ -26,7 +26,8 @@ func TestRustDiagnosticCallbackBeforeDeviceIO(t *testing.T) {
 		t.Fatalf("unexpected diagnostics %+v, %v", logs, err)
 	}
 	var failure *FlashError
-	if !errors.As(err, &failure) || failure.Code != "image.invalid" || failure.Stage != "prepare" || logs[2].FailureCode != failure.Code {
+	// 破坏首字节后体积仍匹配，应命中 sha256 分码（不再合成 image.invalid）。
+	if !errors.As(err, &failure) || failure.Code != "image.sha256_mismatch" || failure.Stage != "prepare" || logs[2].FailureCode != failure.Code {
 		t.Fatalf("inconsistent SDK failure: %#v, %+v", failure, logs[2])
 	}
 	for _, e := range logs {

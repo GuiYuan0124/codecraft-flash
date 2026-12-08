@@ -7,7 +7,7 @@ import {espProfile} from './targets.js';
 export async function describeTarget(target:string, bytes:Uint8Array<ArrayBuffer>, variant?:string, baud?:ProgrammingBaud):Promise<Manifest>{
   const profile=espProfile(target);
   if(bytes.length>profile.layoutBytes || !hasFactoryLayout(bytes,profile.layoutBytes,profile.chipId,profile.bootOffset))
-    throw hostFailure('image.invalid','prepare','Expected a merged factory BIN for the selected target');
+    throw hostFailure('image.factory_layout_mismatch','prepare','Expected a merged factory BIN for the selected target');
   const manifest:Manifest={version:1,target:profile.id,format:profile.format,address:0,sizeBytes:bytes.length,
     sha256:await imageSha256(bytes),
     baud:baud??profile.defaultBaud,writePolicy:'full-image',erasePolicy:'touched-sectors',

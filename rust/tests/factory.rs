@@ -10,7 +10,8 @@ fn invalid_advanced_parameters() {
         ("blockBytes", json!(512)),
         ("rangeBytes", json!(65535)),
         ("maxRetries", json!(4)),
-        ("address", json!(4096)),
+        // 非 0 地址已合法；此处用未对齐地址仍应拒绝
+        ("address", json!(100)),
         ("variant", json!("")),
         ("baud", json!(3000000)),
         ("ranges", json!([])),
@@ -57,10 +58,12 @@ fn validate_before_open() {
     let mut file = std::env::temp_dir();
     file.push(format!("invalid-factory-{}.bin", std::process::id()));
     std::fs::write(&file, data).unwrap();
-    assert!(image::load(&file, &p)
-        .unwrap_err()
-        .to_string()
-        .contains("layout"));
+    let err = image::load(&file, &p).unwrap_err().to_string();
+    // 缺省 full-image @0：厂测布局分码 / 文案
+    assert!(
+        err.contains("factory") || err.contains("bootloader") || err.contains("layout"),
+        "{err}"
+    );
     std::fs::remove_file(file).unwrap();
 }
 
@@ -71,7 +74,8 @@ fn reject_bad_release_or_hub_before_serial_io() {
     let config = &hub["deployment"]["blocks"][0]["config"];
     for (key, value) in [
         ("full_flash", json!(true)),
-        ("flash_address", json!("0x1000")),
+        // 扇区对齐的非 0 地址已合法；未对齐仍应拒绝
+        ("flash_address", json!("0x100")),
         ("firmware_size", json!("0012")),
         ("erase_policy", json!("chip")),
         ("mcu_target", json!("esp-idf/wio-tracker-l2")),
