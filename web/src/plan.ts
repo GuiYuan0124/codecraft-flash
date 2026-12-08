@@ -3,7 +3,15 @@ import {hasFactoryLayout,imageSha256} from './factory.js';
 import {espProfile, type EspProfile, type TargetID} from './targets.js';
 export type ProgrammingBaud = EspProfile['bauds'][number];
 export interface Region { offset: number; length: number }
-export interface Field { key: string; name: string; type: 'string' | 'integer'; required?: boolean; secret?: boolean; default?: string | number }
+/**
+ * 烧录后应用配置表单项；未知键由 object() 白名单拒绝。
+ * tooltip：Hub 展示文案；max_bytes/minimum/maximum：硬件 app-config 约束（与 Go/Rust/CLI 透传对齐）。
+ */
+export interface Field {
+  key: string; name: string; type: 'string' | 'integer';
+  required?: boolean; secret?: boolean; default?: string | number; tooltip?: string;
+  max_bytes?: number; minimum?: number; maximum?: number;
+}
 export interface Provision { protocol: 'serial-json-v1'; app_id: string; schema_version: number; baud_rate: number }
 export interface Manifest {
   version: 1; target: TargetID; variant?: string; format: EspProfile['format'];
@@ -28,10 +36,13 @@ function checkProvision(p: Provision | undefined, fields: Field[] | undefined) {
     throw invalidManifest('Invalid application configuration declaration');
   const seen = new Set<string>();
   for (const f of fields) {
-    object(f,['key','name','type','required','secret','default']);
+    // tooltip / max_bytes / minimum / maximum 为可选；其它未知键仍拒绝，与 deny_unknown_fields 对齐
+    object(f,['key','name','type','required','secret','default','tooltip','max_bytes','minimum','maximum']);
     if (typeof f.key !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(f.key) || ['constructor','prototype','__proto__'].includes(f.key) || seen.has(f.key) ||
         typeof f.name !== 'string' || !f.name.trim() || !['string','integer'].includes(f.type) ||
         [f.required,f.secret].some(v => v !== undefined && typeof v !== 'boolean') ||
+        (f.tooltip !== undefined && typeof f.tooltip !== 'string') ||
+        [f.max_bytes,f.minimum,f.maximum].some(v => v !== undefined && !Number.isSafeInteger(v)) ||
         (f.default !== undefined && (f.secret || (f.type === 'integer' ? !Number.isSafeInteger(f.default) : typeof f.default !== 'string'))))
       throw invalidManifest('Invalid or duplicate application field');
     seen.add(f.key);
@@ -44,9 +55,18 @@ export function buildPlan(input: unknown) {
   if (profile.variants.length ? !(profile.variants as readonly string[]).includes(m.variant ?? '') : m.variant !== undefined)
     throw invalidManifest('Unknown or missing board variant');
   if (m.version !== 1 || m.format !== profile.format) throw invalidManifest('Unsupported target or image format');
-  if (m.address !== 0 || m.erasePolicy !== 'touched-sectors') throw invalidManifest('Unsupported factory address or erase policy');
+  if (m.erasePolicy !== 'touched-sectors') throw invalidManifest('Unsupported erase policy');
+  // address=0：厂测合并包；address≠0：应用/分区小包，须 4KiB 对齐且不越出板型布局。
+  if (!Number.isSafeInteger(m.address) || m.address < 0) throw invalidManifest('Invalid flash address');
+  if (m.address === 0) {
+    if (!integer(m.sizeBytes,24,profile.layoutBytes)) throw invalidManifest('Invalid image size or SHA-256');
+  } else {
+    if (m.address % sector !== 0 || !integer(m.sizeBytes,1,profile.layoutBytes - m.address))
+      throw invalidManifest('Non-zero flash address must be sector-aligned and inside the layout');
+  }
+  if (m.address !== 0 && m.writePolicy === 'quick-upgrade') throw invalidManifest('quick-upgrade requires address 0');
   if (!(profile.bauds as readonly number[]).includes(m.baud)) throw invalidManifest('Unsupported baud rate');
-  if (!integer(m.sizeBytes,24,profile.layoutBytes) || typeof m.sha256 !== 'string' || m.sha256.length !== 64 || !/^[a-f0-9]{64}$/.test(m.sha256)) throw invalidManifest('Invalid image size or SHA-256');
+  if (typeof m.sha256 !== 'string' || m.sha256.length !== 64 || !/^[a-f0-9]{64}$/.test(m.sha256)) throw invalidManifest('Invalid image size or SHA-256');
   checkProvision(m.post_flash_config,m.precheck_fields);
   const rangeBytes = m.rangeBytes === undefined ? 262144 : m.rangeBytes;
   const blockBytes = m.blockBytes === undefined ? 4096 : m.blockBytes;
@@ -83,6 +103,8 @@ export async function verifyArtifact(plan: ReturnType<typeof buildPlan>, bytes: 
   if (bytes.length !== plan.sizeBytes)
     throw hostFailure('image.invalid','prepare','Image size mismatch');
   if (await imageSha256(bytes) !== plan.sha256) throw hostFailure('image.invalid','prepare','Firmware SHA-256 mismatch');
+  // 非 0 地址小包跳过厂测合并布局校验。
+  if (plan.address !== 0) return;
   const board = espProfile(plan.target);
   if (!hasFactoryLayout(bytes,board.layoutBytes,board.chipId,board.bootOffset)) throw hostFailure('image.invalid','prepare','Expected a merged factory BIN containing a partition table and application');
 }

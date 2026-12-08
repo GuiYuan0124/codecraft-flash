@@ -122,17 +122,22 @@ pub(crate) fn upgrade_table(image: &[u8], plan: &Plan) -> Result<usize> {
 }
 pub(crate) fn validate(image: &[u8], p: &Plan) -> Result<()> {
     let board = profile(&p.target)?;
+    // address≠0：应用区/分区小包，只校验体积与哈希，不要求厂测合并布局。
+    let layout_ok = p.address != 0 || factory(image, board.layout_bytes, &board, None);
     ensure!(
         image.len() == p.size_bytes
             && hex::encode(Sha256::digest(image)) == p.sha256
-            && factory(image, board.layout_bytes, &board, None),
+            && layout_ok,
         error::IMAGE.failure()
     );
     Ok(())
 }
 /// One independently replayable compressed NOR write.
 pub struct Chunk {
+    /// 输入文件内偏移（切片 data 用）。
     pub(crate) offset: usize,
+    /// 芯片绝对写地址 = Plan.address + 文件偏移。
+    pub(crate) flash_offset: usize,
     pub(crate) len: usize,
     pub(crate) compressed: Vec<u8>,
 }
@@ -142,12 +147,13 @@ impl Chunk {
         self.compressed.len()
     }
 }
-fn compress(offset: usize, bytes: &[u8]) -> Result<Chunk> {
+fn compress(file_offset: usize, flash_offset: usize, bytes: &[u8]) -> Result<Chunk> {
     let mut encoder = ZlibEncoder::new(Vec::with_capacity(bytes.len() / 2), Compression::best());
     encoder.write_all(bytes)?;
     encoder.write_all(&[255; 3][..bytes.len().next_multiple_of(4) - bytes.len()])?;
     Ok(Chunk {
-        offset,
+        offset: file_offset,
+        flash_offset,
         len: bytes.len(),
         compressed: encoder.finish()?,
     })
@@ -162,6 +168,7 @@ pub fn prepare(image: &[u8], p: &Plan, jobs: usize) -> Result<Vec<Chunk>> {
     if p.ranges.is_empty() {
         return Ok(Vec::new());
     }
+    let base = p.address;
     let parts: Vec<_> = p
         .ranges
         .iter()
@@ -169,13 +176,16 @@ pub fn prepare(image: &[u8], p: &Plan, jobs: usize) -> Result<Vec<Chunk>> {
             image[r.offset..r.offset + r.length]
                 .chunks(p.range_bytes)
                 .enumerate()
-                .map(move |(i, b)| (r.offset + i * p.range_bytes, b))
+                .map(move |(i, b)| {
+                    let file_offset = r.offset + i * p.range_bytes;
+                    (file_offset, base + file_offset, b)
+                })
         })
         .collect();
     #[cfg(target_arch = "wasm32")]
     return parts
         .into_iter()
-        .map(|(offset, b)| compress(offset, b))
+        .map(|(file_offset, flash_offset, b)| compress(file_offset, flash_offset, b))
         .collect();
     #[cfg(not(target_arch = "wasm32"))]
     std::thread::scope(|scope| {
@@ -185,7 +195,9 @@ pub fn prepare(image: &[u8], p: &Plan, jobs: usize) -> Result<Vec<Chunk>> {
                 scope.spawn(move || {
                     group
                         .iter()
-                        .map(|(offset, bytes)| compress(*offset, bytes))
+                        .map(|(file_offset, flash_offset, bytes)| {
+                            compress(*file_offset, *flash_offset, bytes)
+                        })
                         .collect::<Result<Vec<_>>>()
                 })
             })
@@ -210,9 +222,10 @@ mod tests {
     proptest! {
      #[test]
      fn deflate_preserves_padding(data in proptest::collection::vec(any::<u8>(),1..4097)){
-      let chunk=compress(8192,&data).unwrap();let mut actual=Vec::new();ZlibDecoder::new(&chunk.compressed[..]).read_to_end(&mut actual).unwrap();
+      let chunk=compress(8192,8192,&data).unwrap();let mut actual=Vec::new();ZlibDecoder::new(&chunk.compressed[..]).read_to_end(&mut actual).unwrap();
       prop_assert_eq!(&actual[..data.len()],&data[..]);prop_assert!(actual[data.len()..].iter().all(|v|*v==255));
       prop_assert_eq!(actual.len(),data.len().next_multiple_of(4));
+      prop_assert_eq!(chunk.flash_offset,8192);
      }
     }
     #[test]
@@ -227,7 +240,18 @@ mod tests {
         assert_eq!(a.len(), b.len());
         for (x, y) in a.iter().zip(&b) {
             assert_eq!(x.offset, y.offset);
+            assert_eq!(x.flash_offset, y.flash_offset);
             assert_eq!(x.compressed, y.compressed);
         }
+    }
+    #[test]
+    fn prepare_applies_non_zero_flash_base() {
+        let data = vec![0u8; 8192];
+        let manifest = serde_json::json!({"target":"esp-idf/wio-tracker-l2","version":1,"format":"esp32s3-factory-bin","address":0x90000,"sizeBytes":data.len(),"sha256":"a".repeat(64),"baud":115200,"writePolicy":"full-image","erasePolicy":"touched-sectors","rangeBytes":65536});
+        let p = crate::plan::parse(&serde_json::to_vec(&manifest).unwrap()).unwrap();
+        let chunks = prepare(&data, &p, 1).unwrap();
+        assert_eq!(chunks.len(), 1);
+        assert_eq!(chunks[0].offset, 0);
+        assert_eq!(chunks[0].flash_offset, 0x90000);
     }
 }

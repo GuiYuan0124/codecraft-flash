@@ -60,11 +60,14 @@
       ]
     },
     "address": {
-      "const": 0
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 33554432,
+      "description": "Absolute chip flash start address; must be 4KiB-aligned. address=0 keeps factory-layout checks; non-zero skips them for app/partition packages."
     },
     "sizeBytes": {
       "type": "integer",
-      "minimum": 24,
+      "minimum": 1,
       "maximum": 33554432
     },
     "sha256": {
@@ -221,6 +224,22 @@
               "string",
               "integer"
             ]
+          },
+          "tooltip": {
+            "type": "string",
+            "description": "Optional Hub v1.2 UI hint for the flash configuration form; display-only"
+          },
+          "max_bytes": {
+            "type": "integer",
+            "description": "Optional hardware app-config constraint for string fields; Hub form / CLI passthrough"
+          },
+          "minimum": {
+            "type": "integer",
+            "description": "Optional hardware app-config lower bound for integer fields; Hub form / CLI passthrough"
+          },
+          "maximum": {
+            "type": "integer",
+            "description": "Optional hardware app-config upper bound for integer fields; Hub form / CLI passthrough"
           }
         },
         "additionalProperties": false,

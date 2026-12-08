@@ -94,7 +94,7 @@ pub(crate) fn write_chunk(
             c.len.next_multiple_of(4) as u32,
             c.compressed.len().div_ceil(block) as u32,
             block as u32,
-            c.offset as u32,
+            c.flash_offset as u32,
         ]),
         0,
     )?;
@@ -110,7 +110,7 @@ pub(crate) fn write_chunk(
                     crate::diagnostics::retry(
                         "write",
                         "write.frame_retry",
-                        Some(c.offset),
+                        Some(c.flash_offset),
                         format_args!("Retry compressed frame {i}: {e:#}"),
                     );
                     crate::monitor::retry()?;
@@ -214,7 +214,22 @@ fn execute_bytes(
     );
     crate::monitor::stage("connect", 0)?;
     let mut chip = Chip::connect(port, &p, plan.baud, plan.block_bytes, None)?;
-    if p.id.starts_with("esp/") && !image::factory(data, chip.capacity, &p, chip.revision) {
+    // 非 0 地址小包跳过厂测布局校验；仅 address=0 的合并 BIN 才比对芯片 revision/布局。
+    if plan.address == 0
+        && p.id.starts_with("esp/")
+        && !image::factory(data, chip.capacity, &p, chip.revision)
+    {
+        return Err(error::INCOMPATIBLE
+            .failure()
+            .and_reset(chip.wire.reset())
+            .into());
+    }
+    // 越界保护：写入终点不得超过芯片容量。
+    if plan
+        .address
+        .checked_add(plan.size_bytes)
+        .is_none_or(|end| end > chip.capacity)
+    {
         return Err(error::INCOMPATIBLE
             .failure()
             .and_reset(chip.wire.reset())
@@ -287,7 +302,10 @@ fn execute_bytes(
     }
     for chunk in chunks {
         let erase_only = erase_padding
-            && erase_eligible(chunk.offset, &data[chunk.offset..chunk.offset + chunk.len]);
+            && erase_eligible(
+                chunk.flash_offset,
+                &data[chunk.offset..chunk.offset + chunk.len],
+            );
         let mut budget = plan.max_retries;
         chip.wire.conservative = conservative_session;
         loop {
@@ -296,7 +314,7 @@ fn execute_bytes(
                 chip.wire
                     .cmd(
                         0xd1,
-                        &words(&[chunk.offset as u32, chunk.len as u32]),
+                        &words(&[chunk.flash_offset as u32, chunk.len as u32]),
                         0,
                         Duration::from_secs(30),
                     )
@@ -307,13 +325,13 @@ fn execute_bytes(
             match result {
                 Ok(()) => break,
                 Err(e) if budget == 0 || error::cancelled(&e) => {
-                    return Err(error::at(e, chunk.offset))
+                    return Err(error::at(e, chunk.flash_offset))
                 }
                 Err(e) => {
                     crate::diagnostics::retry(
                         "write",
                         "write.range_retry",
-                        Some(chunk.offset),
+                        Some(chunk.flash_offset),
                         format_args!("Replay write interval: {e:#}"),
                     );
                     range_replays += 1;
@@ -323,7 +341,7 @@ fn execute_bytes(
                     drop(chip);
                     sleep(Duration::from_millis(200));
                     chip = Chip::connect(port, &p, plan.baud, plan.block_bytes, Some(identity))
-                        .map_err(|err| error::at(err, chunk.offset))?;
+                        .map_err(|err| error::at(err, chunk.flash_offset))?;
                     connection_retries += chip.connection_retries;
                     chip.wire.conservative = true;
                 }
@@ -344,13 +362,14 @@ fn execute_bytes(
     let mut verified = 0;
     let mut digests = Vec::new();
     for r in &plan.ranges {
+        let flash_at = plan.address + r.offset;
         let expected = Md5::digest(&data[r.offset..r.offset + r.length]);
         let actual = match skipped.get(&r.offset) {
             Some(matched) => matched.clone(),
-            None => device_md5(&mut chip, r.offset, r.length)?,
+            None => device_md5(&mut chip, flash_at, r.length)?,
         };
         if actual[..] != expected[..] {
-            let mut failure = error::MD5.failure().at(r.offset);
+            let mut failure = error::MD5.failure().at(flash_at);
             if mode == Operation::Verify {
                 failure = failure.and_reset(chip.wire.reset());
             }
@@ -360,11 +379,11 @@ fn execute_bytes(
         crate::diagnostics::info(
             "verify",
             "verify.md5_matched",
-            Some(r.offset),
+            Some(flash_at),
             format_args!("Device MD5 matched {md5} for {} bytes", r.length),
         );
         digests.push(RegionDigest {
-            offset: r.offset,
+            offset: flash_at,
             length: r.length,
             md5,
         });
@@ -384,13 +403,15 @@ fn execute_bytes(
         bauds.push(baud);
         packets.push(packet);
         for r in &plan.ranges {
-            for offset in (r.offset..r.offset + r.length).step_by(plan.range_bytes) {
-                let bytes = &data[offset..(offset + plan.range_bytes).min(r.offset + r.length)];
+            for file_offset in (r.offset..r.offset + r.length).step_by(plan.range_bytes) {
+                let bytes =
+                    &data[file_offset..(file_offset + plan.range_bytes).min(r.offset + r.length)];
+                let flash_at = plan.address + file_offset;
                 for attempt in 0..=plan.max_retries {
-                    match read_chunk(&mut chip, offset, bytes, packet) {
+                    match read_chunk(&mut chip, flash_at, bytes, packet) {
                         Ok(()) => break,
                         Err(e) if attempt == plan.max_retries || error::cancelled(&e) => {
-                            return Err(error::at(e, offset))
+                            return Err(error::at(e, flash_at))
                         }
                         Err(e) => {
                             read_retries += 1;
@@ -398,7 +419,7 @@ fn execute_bytes(
                             crate::diagnostics::retry(
                                 "readback",
                                 "readback.retry",
-                                Some(offset),
+                                Some(flash_at),
                                 format_args!("Retry readback interval: {e:#}"),
                             );
                             if chip.wire.watcher {
@@ -413,7 +434,7 @@ fn execute_bytes(
                             drop(chip);
                             sleep(Duration::from_millis(200));
                             chip = Chip::connect(port, &p, baud, plan.block_bytes, Some(identity))
-                                .map_err(|err| error::at(err, offset))?;
+                                .map_err(|err| error::at(err, flash_at))?;
                             connection_retries += chip.connection_retries;
                         }
                     }
@@ -458,7 +479,7 @@ fn execute_bytes(
             .iter()
             .filter_map(|r| {
                 skipped.get(&r.offset).map(|digest| RegionDigest {
-                    offset: r.offset,
+                    offset: plan.address + r.offset,
                     length: r.length,
                     md5: hex::encode(digest),
                 })

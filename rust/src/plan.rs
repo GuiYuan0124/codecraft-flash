@@ -1,4 +1,7 @@
-//! Factory deployment planning. All addresses are byte offsets into the original BIN.
+//! Deployment planning.
+//! - `ranges[].offset` / `ranges[].length`：相对输入 BIN/app 文件的字节偏移。
+//! - `Plan.address`：写入芯片的起始绝对地址；芯片写地址 = address + file_offset。
+//! - address=0 且厂测形态：保持合并厂测 BIN 校验；address≠0：应用区/分区小包，跳过厂测布局。
 use crate::error::{FlashError, MANIFEST};
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -86,6 +89,20 @@ pub(crate) struct Field {
     #[serde(rename = "required")]
     pub(crate) required: Option<bool>,
     pub(crate) default: Option<Value>,
+    /// Hub v1.2：表单字段可选提示文案（仅展示，不影响烧录；保留字段以通过 deny_unknown_fields）。
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub(crate) tooltip: Option<String>,
+    /// 硬件 app-config 约束：透传给 Hub 表单（CLI issue #14）。
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub(crate) max_bytes: Option<i64>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub(crate) minimum: Option<i64>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub(crate) maximum: Option<i64>,
 }
 /// Planned sector interval. The final erase may extend past the final image byte.
 #[derive(Clone, Serialize, Debug)]
@@ -106,7 +123,8 @@ pub struct Plan {
     pub(crate) target: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     variant: Option<String>,
-    address: usize,
+    /// 芯片绝对起始地址（4KiB 对齐）。文件内 ranges 仍从 0 起算。
+    pub(crate) address: usize,
     pub(crate) size_bytes: usize,
     pub(crate) sha256: String,
     pub(crate) baud: u32,
@@ -274,15 +292,21 @@ fn deployment(doc: Value) -> Result<Value> {
         one
     };
     let c = &block["config"];
+    // 单段非 0 / 厂测 @0 均走 bin；多段 Muse/full_flash 由上层 flashSegments 编排，不经此投影。
     ensure!(
         c["flash_mode"] == "bin"
-            && c["flash_address"] == "0x0"
             && ["full_flash", "muse_gadget"]
                 .iter()
                 .all(|k| c.get(k).is_none_or(|v| v == false))
             && c.get("erase_policy").is_none_or(|v| v == "touched_sectors"),
         "unsupported deployment"
     );
+    let flash_address = parse_flash_address(
+        c.get("flash_address")
+            .and_then(|v| v.as_str())
+            .unwrap_or("0x0"),
+    )
+    .context("invalid flash_address")?;
     let id = c
         .get("mcu_target")
         .map(|v| {
@@ -317,7 +341,7 @@ fn deployment(doc: Value) -> Result<Value> {
         Some("selected_ranges") => "selected-ranges",
         _ => bail!("invalid write policy"),
     };
-    let mut m = json!({"version":1,"target":target,"format":p.format,"address":0,"sizeBytes":n,"sha256":c["firmware_sha256"],"baud":c["flash_baud_rate"],"writePolicy":policy,"erasePolicy":"touched-sectors"});
+    let mut m = json!({"version":1,"target":target,"format":p.format,"address":flash_address,"sizeBytes":n,"sha256":c["firmware_sha256"],"baud":c["flash_baud_rate"],"writePolicy":policy,"erasePolicy":"touched-sectors"});
     for (a, b) in [
         ("mcu_variant", "variant"),
         ("flash_ranges", "ranges"),
@@ -334,6 +358,20 @@ fn deployment(doc: Value) -> Result<Value> {
     }
     Ok(m)
 }
+
+/// 解析 Hub `flash_address`（如 `0x0` / `0x90000`）为芯片绝对字节地址。
+fn parse_flash_address(raw: &str) -> Result<usize> {
+    let s = raw.trim();
+    let n = if let Some(hex) = s
+        .strip_prefix("0x")
+        .or_else(|| s.strip_prefix("0X"))
+    {
+        usize::from_str_radix(hex, 16)?
+    } else {
+        s.parse::<usize>()?
+    };
+    Ok(n)
+}
 /// Parse a canonical manifest, Hub block or factory release. Reject overlaps and layout violations.
 /// ```
 /// assert!(mcu_esptool::plan::parse(b"{}").is_err());
@@ -347,18 +385,32 @@ fn parse_document(bytes: &[u8]) -> Result<Plan> {
     normalize(&mut doc)?;
     let m: Manifest = serde_json::from_value(doc)?;
     let p = profile(&m.target)?;
+    // address=0：厂测合并包，size 仍须落在板型布局内；address≠0：应用/分区小包，须 4KiB 对齐且不越界。
+    let size_ok = if m.address == 0 {
+        (24..=p.layout_bytes).contains(&m.size_bytes)
+    } else {
+        m.address % 4096 == 0
+            && m.size_bytes > 0
+            && m.address
+                .checked_add(m.size_bytes)
+                .is_some_and(|end| end <= p.layout_bytes)
+    };
     ensure!(
         m.version == 1
-            && m.address == 0
             && m.format == p.format
             && m.erase_policy == "touched-sectors"
-            && (24..=p.layout_bytes).contains(&m.size_bytes)
+            && size_ok
             && p.bauds.contains(&m.baud)
             && m.sha256.len() == 64
             && m.sha256
                 .bytes()
                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
         "invalid image manifest"
+    );
+    // quick-upgrade 依赖厂测分区表比对，仅允许 address=0。
+    ensure!(
+        m.address == 0 || m.write_policy != "quick-upgrade",
+        "quick-upgrade requires address 0"
     );
     ensure!(
         match &m.variant {
@@ -431,7 +483,7 @@ fn parse_document(bytes: &[u8]) -> Result<Plan> {
         fields: m.fields.unwrap_or_default(),
         target: m.target,
         variant: m.variant,
-        address: 0,
+        address: m.address,
         size_bytes: m.size_bytes,
         baud: m.baud,
         sha256: m.sha256,
@@ -443,4 +495,45 @@ fn parse_document(bytes: &[u8]) -> Result<Plan> {
         ranges,
         write_bytes,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_keeps_non_zero_flash_address() {
+        let doc = serde_json::json!({
+            "version":1,"target":"esp-idf/reterminal-e1002","format":"esp32s3-factory-bin",
+            "address":0x90000,"sizeBytes":4096,"sha256":"a".repeat(64),"baud":115200,
+            "writePolicy":"full-image","erasePolicy":"touched-sectors"
+        });
+        let plan = parse(&serde_json::to_vec(&doc).unwrap()).unwrap();
+        assert_eq!(plan.address, 0x90000);
+        assert_eq!(plan.write_bytes(), 4096);
+    }
+
+    #[test]
+    fn parse_rejects_unaligned_non_zero_address() {
+        let doc = serde_json::json!({
+            "version":1,"target":"esp-idf/reterminal-e1002","format":"esp32s3-factory-bin",
+            "address":100,"sizeBytes":4096,"sha256":"a".repeat(64),"baud":115200,
+            "writePolicy":"full-image","erasePolicy":"touched-sectors"
+        });
+        assert!(parse(&serde_json::to_vec(&doc).unwrap()).is_err());
+    }
+
+    #[test]
+    fn hub_block_projects_hex_flash_address() {
+        let doc = serde_json::json!({
+            "type":"flash-firmware",
+            "config":{
+                "mcu_target":"esp-idf/reterminal-e1002","flash_mode":"bin","flash_address":"0x90000",
+                "write_policy":"full_image","firmware_size":"4096","flash_baud_rate":115200,
+                "firmware_sha256":"a".repeat(64)
+            }
+        });
+        let plan = parse(&serde_json::to_vec(&doc).unwrap()).unwrap();
+        assert_eq!(plan.address, 0x90000);
+    }
 }
