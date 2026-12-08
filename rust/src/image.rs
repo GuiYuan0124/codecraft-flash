@@ -122,8 +122,10 @@ pub(crate) fn upgrade_table(image: &[u8], plan: &Plan) -> Result<usize> {
 }
 pub(crate) fn validate(image: &[u8], p: &Plan) -> Result<()> {
     let board = profile(&p.target)?;
-    // address≠0：应用区/分区小包，只校验体积与哈希，不要求厂测合并布局。
-    let layout_ok = p.address != 0 || factory(image, board.layout_bytes, &board, None);
+    // 仅 address==0 且 full-image 的厂测合并包才要求 boot/分区表/app 布局。
+    // Muse 多段里 @0 的 bootloader 走 selected-ranges，只验 size/sha，避免误拒。
+    let need_factory = p.address == 0 && p.write_policy == "full-image";
+    let layout_ok = !need_factory || factory(image, board.layout_bytes, &board, None);
     ensure!(
         image.len() == p.size_bytes
             && hex::encode(Sha256::digest(image)) == p.sha256
@@ -253,5 +255,29 @@ mod tests {
         assert_eq!(chunks.len(), 1);
         assert_eq!(chunks[0].offset, 0);
         assert_eq!(chunks[0].flash_offset, 0x90000);
+    }
+
+    #[test]
+    fn validate_skips_factory_layout_for_selected_ranges_at_zero() {
+        // Muse @0 boot 段：非整包，selected-ranges 只验 size/sha。
+        let data = vec![0xabu8; 4096];
+        let sha = hex::encode(Sha256::digest(&data));
+        let manifest = serde_json::json!({
+            "version":1,"target":"esp-idf/reterminal-e1001","format":"esp32s3-factory-bin",
+            "address":0,"sizeBytes":data.len(),"sha256":sha,"baud":115200,
+            "writePolicy":"selected-ranges","erasePolicy":"touched-sectors",
+            "ranges":[{"offset":0,"length":4096}]
+        });
+        let p = crate::plan::parse(&serde_json::to_vec(&manifest).unwrap()).unwrap();
+        validate(&data, &p).expect("boot segment must not require factory layout");
+
+        // 同内容若声明 full-image，仍应因缺厂测布局失败。
+        let full = serde_json::json!({
+            "version":1,"target":"esp-idf/reterminal-e1001","format":"esp32s3-factory-bin",
+            "address":0,"sizeBytes":data.len(),"sha256":sha,"baud":115200,
+            "writePolicy":"full-image","erasePolicy":"touched-sectors"
+        });
+        let full_plan = crate::plan::parse(&serde_json::to_vec(&full).unwrap()).unwrap();
+        assert!(validate(&data, &full_plan).is_err());
     }
 }

@@ -114,8 +114,9 @@ export async function verifyArtifact(plan: ReturnType<typeof buildPlan>, bytes: 
   if (bytes.length !== plan.sizeBytes)
     throw hostFailure('image.invalid','prepare','Image size mismatch');
   if (await imageSha256(bytes) !== plan.sha256) throw hostFailure('image.invalid','prepare','Firmware SHA-256 mismatch');
-  // 非 0 地址小包跳过厂测合并布局校验。
-  if (plan.address !== 0) return;
+  // 仅「address===0 + full-image」厂测合并包才校验 boot/分区表/app 布局。
+  // Muse flashSegments 的 @0 boot 段是 selected-ranges，只验 size/sha，不要求像整包。
+  if (plan.address !== 0 || plan.writePolicy !== 'full-image') return;
   const board = espProfile(plan.target);
   if (!hasFactoryLayout(bytes,board.layoutBytes,board.chipId,board.bootOffset)) throw hostFailure('image.invalid','prepare','Expected a merged factory BIN containing a partition table and application');
 }

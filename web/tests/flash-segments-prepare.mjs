@@ -1,0 +1,126 @@
+/**
+ * Muse 多段 prepare：@0 boot 不得按厂测 full-image layout 拒绝；只验对齐/size/sha。
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {
+  buildPlan,
+  verifyArtifact,
+  withResolvedVariant,
+  espProfile,
+  flashSegments,
+} from '../dist/index.js';
+
+const E1001 = 'esp-idf/reterminal-e1001';
+const INDICATOR = 'esp-idf/sensecap-indicator';
+
+function sha256Hex(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+/** 与 flashSegments 相同的段 manifest 形状（selected-ranges 整段文件）。 */
+function segmentManifest(target, address, data, variant) {
+  const profile = espProfile(target);
+  return withResolvedVariant({
+    version: 1,
+    target,
+    ...(variant ? {variant} : {}),
+    format: profile.format,
+    address,
+    sizeBytes: data.length,
+    sha256: sha256Hex(data),
+    baud: profile.defaultBaud,
+    writePolicy: 'selected-ranges',
+    erasePolicy: 'touched-sectors',
+    ranges: [{offset: 0, length: data.length}],
+  });
+}
+
+test('Muse 五段 prepare：@0 boot 用 selected-ranges 可通过 buildPlan/verifyArtifact', async () => {
+  // 伪造非整包字节：若仍按 full-image 跑厂测 layout，@0 段会失败。
+  const boot = new Uint8Array(4096);
+  boot[0] = 0xab;
+  const table = new Uint8Array(4096);
+  table[0] = 0xcd;
+  const ota = new Uint8Array(8192);
+  const phy = new Uint8Array(4096);
+  const app = new Uint8Array(16384);
+  app[0] = 0xef;
+
+  const segments = [
+    {address: 0x0, data: boot},
+    {address: 0x8000, data: table},
+    {address: 0xd000, data: ota},
+    {address: 0xf000, data: phy},
+    {address: 0x90000, data: app},
+  ];
+
+  for (const seg of segments) {
+    const m = segmentManifest(E1001, seg.address, seg.data);
+    assert.equal(m.writePolicy, 'selected-ranges');
+    const plan = buildPlan(m);
+    assert.equal(plan.address, seg.address);
+    assert.equal(plan.writePolicy, 'selected-ranges');
+    await verifyArtifact(plan, seg.data);
+  }
+});
+
+test('address===0 + full-image 仍要求厂测 layout', async () => {
+  const bytes = new Uint8Array(4096);
+  bytes[0] = 0x11;
+  const profile = espProfile(E1001);
+  const m = {
+    version: 1,
+    target: E1001,
+    format: profile.format,
+    address: 0,
+    sizeBytes: bytes.length,
+    sha256: sha256Hex(bytes),
+    baud: profile.defaultBaud,
+    writePolicy: 'full-image',
+    erasePolicy: 'touched-sectors',
+  };
+  const plan = buildPlan(m);
+  await assert.rejects(verifyArtifact(plan, bytes), /factory|merged|layout|invalid/i);
+});
+
+test('flashSegments：E1001 Muse 形请求 prepare 不因 layout 在连口前失败', async () => {
+  const boot = new Uint8Array(4096);
+  boot[0] = 1;
+  const app = new Uint8Array(8192);
+  app[0] = 2;
+  // 无真串口：非法 variant 仍同步拒；合法请求会卡在 open，但 prepare 拼装不得因 layout 抛 image.invalid。
+  await assert.rejects(
+    () =>
+      flashSegments(
+        /** @type {any} */ ({
+          getInfo: () => ({usbVendorId: 0x1a86, usbProductId: 0x55d2}),
+          open: async () => {
+            throw new Error('open-not-available-in-unit-test');
+          },
+        }),
+        {
+          target: E1001,
+          segments: [
+            {address: 0x0, data: boot},
+            {address: 0x90000, data: app},
+          ],
+        },
+      ),
+    (err) => {
+      const msg = String(err?.message ?? err);
+      // prepare 已过：失败应来自串口/open，而非 factory layout / image.invalid
+      assert.equal(/factory layout|merged factory|image\.invalid/i.test(msg), false, msg);
+      return true;
+    },
+  );
+});
+
+test('flashSegments：Indicator 缺 variant 时补 gx，且 @0 段不走厂测 layout', async () => {
+  const boot = new Uint8Array(4096);
+  boot[0] = 3;
+  const m = segmentManifest(INDICATOR, 0, boot);
+  assert.equal(m.variant, 'gx');
+  await verifyArtifact(buildPlan(m), boot);
+});

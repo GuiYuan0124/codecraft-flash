@@ -88,8 +88,10 @@ test('flashSegments prepare：Indicator 无 variant 请求也能过 buildPlan', 
     sizeBytes,
     sha256: sha256Hex(data),
     baud: profile.defaultBaud,
-    writePolicy: 'full-image',
+    // 与 flashSegments 一致：多段/段写用 selected-ranges，避免 @0 误跑厂测 layout
+    writePolicy: 'selected-ranges',
     erasePolicy: 'touched-sectors',
+    ranges: [{offset: 0, length: sizeBytes}],
   });
   assert.equal(manifest.variant, 'gx');
   assert.equal(buildPlan(manifest).variant, 'gx');

@@ -80,6 +80,9 @@ export async function flashSegments(
         `segment[${i}] requires data bytes (sha256+sizeBytes-only planning is not executable)`,
       );
     }
+    // Muse 多段不是厂测合并包：用 selected-ranges 写整段文件，避免 @0 boot 被当成 full-image
+    // 去跑 hasFactoryLayout（否则 boot 单段必然 image.invalid）。
+    // ranges 是 BIN 内偏移；整段即为 {offset:0,length:size}，address 才是芯片起始地址。
     const manifest = withResolvedVariant({
       version: 1,
       target: request.target,
@@ -89,8 +92,9 @@ export async function flashSegments(
       sizeBytes: data.length,
       sha256,
       baud,
-      writePolicy: 'full-image',
+      writePolicy: 'selected-ranges',
       erasePolicy: 'touched-sectors',
+      ranges: [{offset: 0, length: data.length}],
     });
     // 提前 buildPlan，非法地址/越界在连口前失败。
     buildPlan(manifest);
