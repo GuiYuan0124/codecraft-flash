@@ -45,13 +45,18 @@ func ReadDeployment(data []byte) (Manifest, error) {
 	if !ok {
 		return Manifest{}, invalidManifest("expected one flash-firmware block")
 	}
-	if c["flash_mode"] != "bin" || c["flash_address"] != "0x0" {
-		return Manifest{}, invalidManifest("expected factory BIN at 0x0")
+	if c["flash_mode"] != "bin" {
+		return Manifest{}, invalidManifest("expected flash_mode bin")
 	}
+	// 多段 Muse/full_flash 由上层 flashSegments 编排；单块投影仍拒绝这两项标志。
 	for _, k := range []string{"muse_gadget", "full_flash"} {
 		if v, ok := c[k]; ok && v != false {
 			return Manifest{}, invalidManifest("unsupported " + k)
 		}
+	}
+	flashAddress, err := parseFlashAddress(c["flash_address"])
+	if err != nil {
+		return Manifest{}, invalidManifest("invalid flash_address")
 	}
 	if v, ok := c["erase_policy"]; ok && v != "touched_sectors" {
 		return Manifest{}, invalidManifest("unsupported erase policy")
@@ -96,7 +101,7 @@ func ReadDeployment(data []byte) (Manifest, error) {
 	default:
 		return Manifest{}, invalidManifest("unsupported write policy")
 	}
-	m := map[string]any{"version": 1, "target": target, "format": profile.Format, "address": 0, "sizeBytes": size, "sha256": c["firmware_sha256"], "baud": c["flash_baud_rate"], "writePolicy": policy, "erasePolicy": "touched-sectors"}
+	m := map[string]any{"version": 1, "target": target, "format": profile.Format, "address": flashAddress, "sizeBytes": size, "sha256": c["firmware_sha256"], "baud": c["flash_baud_rate"], "writePolicy": policy, "erasePolicy": "touched-sectors"}
 	for external, internal := range map[string]string{"mcu_variant": "variant", "flash_ranges": "ranges", "flash_upgrade_ranges": "upgradeRanges", "flash_range_bytes": "rangeBytes", "flash_block_bytes": "blockBytes", "flash_max_retries": "maxRetries", "precheck_fields": "precheck_fields", "post_flash_config": "post_flash_config"} {
 		if v, ok := c[external]; ok {
 			m[internal] = v
@@ -107,6 +112,27 @@ func ReadDeployment(data []byte) (Manifest, error) {
 		return Manifest{}, hostError("manifest.invalid", "prepare", "Invalid manifest fields", err)
 	}
 	return DecodeManifest(raw)
+}
+
+// parseFlashAddress 解析 Hub flash_address（0x0 / 0x90000）为芯片绝对字节地址。
+func parseFlashAddress(raw any) (int, error) {
+	s, ok := raw.(string)
+	if !ok || strings.TrimSpace(s) == "" {
+		if raw == nil {
+			return 0, nil
+		}
+		return 0, invalidManifest("flash_address must be a hex string")
+	}
+	s = strings.TrimSpace(s)
+	base, text := 10, s
+	if strings.HasPrefix(s, "0x") || strings.HasPrefix(s, "0X") {
+		base, text = 16, s[2:]
+	}
+	n, err := strconv.ParseUint(text, base, 63)
+	if err != nil {
+		return 0, err
+	}
+	return int(n), nil
 }
 func readRelease(doc map[string]any) (Manifest, error) {
 	target, _ := doc["target"].(string)

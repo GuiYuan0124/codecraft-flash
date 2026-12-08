@@ -6,6 +6,9 @@ export * from './deployment.js';
 export * from './transport.js';
 export * from './targets.js';
 export * from './describe.js';
+export * from './estimate.js';
+export * from './device-flash-profiles.js';
+export * from './flash-segments.js';
 
 export type {FlashLogEvent,FlashOperation} from './log.js';
 

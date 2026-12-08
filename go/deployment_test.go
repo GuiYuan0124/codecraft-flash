@@ -57,6 +57,20 @@ func TestTargetPublicationRoundTrip(t *testing.T) {
 		t.Fatal("application-only image accepted")
 	}
 }
+func TestDeploymentAcceptsNonZeroFlashAddress(t *testing.T) {
+	raw := []byte(`{"type":"flash-firmware","config":{"mcu_target":"esp-idf/reterminal-e1002","flash_mode":"bin","flash_address":"0x90000","write_policy":"full_image","firmware_size":"4096","flash_baud_rate":115200,"firmware_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}`)
+	m, err := ReadDeployment(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Address != 0x90000 || m.SizeBytes != 4096 {
+		t.Fatalf("got address=%d size=%d", m.Address, m.SizeBytes)
+	}
+	if _, err := BuildPlan(m); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestDeploymentRefusesConflictingIdentities(t *testing.T) {
 	raw := []byte(`{"type":"flash-firmware","config":{"mcu_target":"esp-idf/reterminal-e1002","device_id":"113991315","flash_mode":"bin","flash_address":"0x0","write_policy":"full_image","firmware_size":"65560","flash_baud_rate":115200,"firmware_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}`)
 	if _, err := ReadDeployment(raw); err == nil {

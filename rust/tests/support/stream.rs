@@ -77,6 +77,7 @@ fn only_an_explicit_stub_checksum_rejection_retries_the_same_data_packet() {
     };
     let chunk = Chunk {
         offset: 4096,
+        flash_offset: 4096,
         len: 24,
         compressed: vec![1, 2, 3, 4],
     };
@@ -185,6 +186,7 @@ fn checksum_retries_stop_when_the_frame_budget_is_exhausted() {
     };
     let chunk = Chunk {
         offset: 4096,
+        flash_offset: 4096,
         len: 24,
         compressed: vec![1, 2, 3, 4],
     };

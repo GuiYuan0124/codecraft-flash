@@ -55,9 +55,18 @@ export function buildPlan(input: unknown) {
   if (profile.variants.length ? !(profile.variants as readonly string[]).includes(m.variant ?? '') : m.variant !== undefined)
     throw invalidManifest('Unknown or missing board variant');
   if (m.version !== 1 || m.format !== profile.format) throw invalidManifest('Unsupported target or image format');
-  if (m.address !== 0 || m.erasePolicy !== 'touched-sectors') throw invalidManifest('Unsupported factory address or erase policy');
+  if (m.erasePolicy !== 'touched-sectors') throw invalidManifest('Unsupported erase policy');
+  // address=0：厂测合并包；address≠0：应用/分区小包，须 4KiB 对齐且不越出板型布局。
+  if (!Number.isSafeInteger(m.address) || m.address < 0) throw invalidManifest('Invalid flash address');
+  if (m.address === 0) {
+    if (!integer(m.sizeBytes,24,profile.layoutBytes)) throw invalidManifest('Invalid image size or SHA-256');
+  } else {
+    if (m.address % sector !== 0 || !integer(m.sizeBytes,1,profile.layoutBytes - m.address))
+      throw invalidManifest('Non-zero flash address must be sector-aligned and inside the layout');
+  }
+  if (m.address !== 0 && m.writePolicy === 'quick-upgrade') throw invalidManifest('quick-upgrade requires address 0');
   if (!(profile.bauds as readonly number[]).includes(m.baud)) throw invalidManifest('Unsupported baud rate');
-  if (!integer(m.sizeBytes,24,profile.layoutBytes) || typeof m.sha256 !== 'string' || m.sha256.length !== 64 || !/^[a-f0-9]{64}$/.test(m.sha256)) throw invalidManifest('Invalid image size or SHA-256');
+  if (typeof m.sha256 !== 'string' || m.sha256.length !== 64 || !/^[a-f0-9]{64}$/.test(m.sha256)) throw invalidManifest('Invalid image size or SHA-256');
   checkProvision(m.post_flash_config,m.precheck_fields);
   const rangeBytes = m.rangeBytes === undefined ? 262144 : m.rangeBytes;
   const blockBytes = m.blockBytes === undefined ? 4096 : m.blockBytes;
@@ -94,6 +103,8 @@ export async function verifyArtifact(plan: ReturnType<typeof buildPlan>, bytes: 
   if (bytes.length !== plan.sizeBytes)
     throw hostFailure('image.invalid','prepare','Image size mismatch');
   if (await imageSha256(bytes) !== plan.sha256) throw hostFailure('image.invalid','prepare','Firmware SHA-256 mismatch');
+  // 非 0 地址小包跳过厂测合并布局校验。
+  if (plan.address !== 0) return;
   const board = espProfile(plan.target);
   if (!hasFactoryLayout(bytes,board.layoutBytes,board.chipId,board.bootOffset)) throw hostFailure('image.invalid','prepare','Expected a merged factory BIN containing a partition table and application');
 }

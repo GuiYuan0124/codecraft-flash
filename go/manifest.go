@@ -230,8 +230,20 @@ func BuildPlan(m Manifest) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	if m.Version != 1 || profile.Driver != "esp-rom" || !profile.validVariant(m.Variant) || m.Format != profile.Format || m.Address != 0 || m.ErasePolicy != "touched-sectors" || m.SizeBytes < 24 || m.SizeBytes > profile.LayoutBytes || !hexDigest.MatchString(m.SHA256) || !slices.Contains(profile.Bauds, m.Baud) {
+	// address=0：厂测合并包，size 落在板型布局内；address≠0：应用/分区小包，须 4KiB 对齐且不越界。
+	sizeOK := false
+	if m.Address == 0 {
+		sizeOK = m.SizeBytes >= 24 && m.SizeBytes <= profile.LayoutBytes
+	} else {
+		end := m.Address + m.SizeBytes
+		sizeOK = m.Address%4096 == 0 && m.SizeBytes > 0 && end > m.Address && end <= profile.LayoutBytes
+	}
+	if m.Version != 1 || profile.Driver != "esp-rom" || !profile.validVariant(m.Variant) || m.Format != profile.Format || m.ErasePolicy != "touched-sectors" || !sizeOK || !hexDigest.MatchString(m.SHA256) || !slices.Contains(profile.Bauds, m.Baud) {
 		return Plan{}, invalidManifest("unsupported or invalid image manifest")
+	}
+	// quick-upgrade 依赖厂测分区表，仅允许 address=0。
+	if m.Address != 0 && m.WritePolicy == "quick-upgrade" {
+		return Plan{}, invalidManifest("quick-upgrade requires address 0")
 	}
 	if err := validateConfig(m); err != nil {
 		return Plan{}, err
@@ -307,7 +319,7 @@ func DeploymentBlock(m Manifest, sku, name, url string) (map[string]any, error) 
 			}
 		}
 	}
-	c := map[string]any{"mcu_target": m.Target, "flash_mode": "bin", "firmware_name": name, "firmware_size": fmt.Sprint(m.SizeBytes), "firmware_sha256": m.SHA256, "flash_address": "0x0", "flash_baud_rate": m.Baud, "write_policy": strings.ReplaceAll(m.WritePolicy, "-", "_"), "full_flash": false}
+	c := map[string]any{"mcu_target": m.Target, "flash_mode": "bin", "firmware_name": name, "firmware_size": fmt.Sprint(m.SizeBytes), "firmware_sha256": m.SHA256, "flash_address": fmt.Sprintf("%#x", m.Address), "flash_baud_rate": m.Baud, "write_policy": strings.ReplaceAll(m.WritePolicy, "-", "_"), "full_flash": false}
 	if sku != "" {
 		c["device_id"] = sku
 	}

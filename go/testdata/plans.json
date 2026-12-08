@@ -260,6 +260,42 @@
         ]
       },
       "ok": false
+    },
+    {
+      "name": "non-zero app region at 0x90000",
+      "patch": {
+        "address": 589824,
+        "sizeBytes": 524288,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "writePolicy": "full-image"
+      },
+      "ok": true,
+      "bytes": 524288
+    },
+    {
+      "name": "reject unaligned non-zero address",
+      "patch": {
+        "address": 100,
+        "sizeBytes": 4096,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "ok": false
+    },
+    {
+      "name": "quick-upgrade forbidden at non-zero address",
+      "patch": {
+        "address": 65536,
+        "sizeBytes": 8192,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "writePolicy": "quick-upgrade",
+        "upgradeRanges": [
+          {
+            "offset": 0,
+            "length": 4096
+          }
+        ]
+      },
+      "ok": false
     }
   ]
 }
