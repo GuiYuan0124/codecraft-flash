@@ -1,6 +1,6 @@
 import {hostFailure, invalidManifest} from './errors.js';
 import {hasFactoryLayout,imageSha256} from './factory.js';
-import {espProfile, type EspProfile, type TargetID} from './targets.js';
+import {espProfile, resolveBoardVariant, type EspProfile, type TargetID} from './targets.js';
 export type ProgrammingBaud = EspProfile['bauds'][number];
 export interface Region { offset: number; length: number }
 /**
@@ -52,8 +52,8 @@ export function buildPlan(input: unknown) {
   object(input,allowed);
   const m = input as Manifest;
   const profile = espProfile(m.target);
-  if (profile.variants.length ? !(profile.variants as readonly string[]).includes(m.variant ?? '') : m.variant !== undefined)
-    throw invalidManifest('Unknown or missing board variant');
+  // Indicator 等有 variants 的板：缺省补 gx（或列表首项）；非法值仍拒绝。variants=[] 的板不得带 variant。
+  const variant = resolveBoardVariant(profile, m.variant);
   if (m.version !== 1 || m.format !== profile.format) throw invalidManifest('Unsupported target or image format');
   if (m.erasePolicy !== 'touched-sectors') throw invalidManifest('Unsupported erase policy');
   // address=0：厂测合并包；address≠0：应用/分区小包，须 4KiB 对齐且不越出板型布局。
@@ -96,8 +96,19 @@ export function buildPlan(input: unknown) {
     previousEnd = end;
     return { offset:r.offset, length:r.length, eraseEnd:Math.ceil(end/sector)*sector };
   });
-  return {target:m.target, ...(m.variant ? {variant:m.variant} : {}), address:m.address, sizeBytes:m.sizeBytes, baud:m.baud, sha256:m.sha256, writePolicy:m.writePolicy,
+  return {target:m.target, ...(variant ? {variant} : {}), address:m.address, sizeBytes:m.sizeBytes, baud:m.baud, sha256:m.sha256, writePolicy:m.writePolicy,
     writeBytes:ranges.reduce((n,r)=>n+r.length,0),rangeBytes,blockBytes,maxRetries,ranges};
+}
+
+/**
+ * 把缺省/显式 variant 写回 Manifest，供传入 WASM 的原始 manifest 与 buildPlan 结果一致。
+ * 无 variants 的板型原样返回（不写入 variant 键）。
+ */
+export function withResolvedVariant(manifest: Manifest): Manifest {
+  const profile = espProfile(manifest.target);
+  const variant = resolveBoardVariant(profile, manifest.variant);
+  if (variant === undefined) return manifest;
+  return {...manifest, variant};
 }
 export async function verifyArtifact(plan: ReturnType<typeof buildPlan>, bytes: Uint8Array<ArrayBuffer>) {
   if (bytes.length !== plan.sizeBytes)

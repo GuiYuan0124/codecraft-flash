@@ -171,8 +171,13 @@ func DecodeManifest(data []byte) (Manifest, error) {
 	if err = json.Unmarshal(normalized, &m); err != nil {
 		return Manifest{}, hostError("manifest.invalid", "prepare", "Invalid manifest fields", err)
 	}
-	_, err = BuildPlan(m)
-	return m, err
+	plan, err := BuildPlan(m)
+	if err != nil {
+		return Manifest{}, err
+	}
+	// BuildPlan 会缺省补 variant；回写到 Manifest，调用方读到的与 Plan 一致。
+	m.Variant = plan.Variant
+	return m, nil
 }
 
 func option(v *int, fallback int) int {
@@ -230,6 +235,12 @@ func BuildPlan(m Manifest) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
+	// 有 variants 的板缺省补 gx（或首项），与 Web/Rust 对齐；非法值仍拒绝。
+	resolved, err := profile.ResolveBoardVariant(m.Variant)
+	if err != nil {
+		return Plan{}, err
+	}
+	m.Variant = resolved
 	// address=0：厂测合并包，size 落在板型布局内；address≠0：应用/分区小包，须 4KiB 对齐且不越界。
 	sizeOK := false
 	if m.Address == 0 {

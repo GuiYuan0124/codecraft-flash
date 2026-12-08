@@ -380,11 +380,39 @@ pub fn parse(bytes: &[u8]) -> Result<Plan, FlashError> {
     parse_document(bytes).map_err(|_| MANIFEST.failure_in("prepare"))
 }
 
+/// 有 variants 时缺省：优先 gx（Indicator 产品默认），否则取列表第一项。
+fn default_board_variant(p: &Profile) -> Option<String> {
+    if p.variants.is_empty() {
+        return None;
+    }
+    if p.variants.iter().any(|v| v == "gx") {
+        return Some("gx".into());
+    }
+    Some(p.variants[0].clone())
+}
+
+/// 解析 board variant；缺省补默认，避免 Indicator Muse 等路径因缺字段必然失败。
+fn resolve_board_variant(p: &Profile, requested: Option<&str>) -> Result<Option<String>> {
+    if p.variants.is_empty() {
+        ensure!(requested.is_none(), "invalid board variant");
+        return Ok(None);
+    }
+    match requested {
+        Some(v) if !v.is_empty() => {
+            ensure!(p.variants.iter().any(|x| x == v), "invalid board variant");
+            Ok(Some(v.to_string()))
+        }
+        _ => Ok(default_board_variant(p)),
+    }
+}
+
 fn parse_document(bytes: &[u8]) -> Result<Plan> {
     let mut doc = deployment(serde_json::from_slice(bytes)?)?;
     normalize(&mut doc)?;
-    let m: Manifest = serde_json::from_value(doc)?;
+    let mut m: Manifest = serde_json::from_value(doc)?;
     let p = profile(&m.target)?;
+    // 有 variants 的板缺省补 gx（或首项），与 Web/Go 对齐。
+    m.variant = resolve_board_variant(&p, m.variant.as_deref())?;
     // address=0：厂测合并包，size 仍须落在板型布局内；address≠0：应用/分区小包，须 4KiB 对齐且不越界。
     let size_ok = if m.address == 0 {
         (24..=p.layout_bytes).contains(&m.size_bytes)

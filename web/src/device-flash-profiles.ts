@@ -101,6 +101,8 @@ export const deviceFlashProfiles: readonly DeviceFlashProfile[] = [
     museCapable: true,
     museSegments: MUSE_FIVE,
     fullFlash: 'forced-on',
+    // Indicator target 强制 dx/gx；flashSegments 缺省补 gx（见 resolveBoardVariant）
+    notesZh: 'Muse/flashSegments 须带 variant；插件缺省 gx',
   },
   {
     name: 'SenseCAP Watcher',

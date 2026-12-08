@@ -22,3 +22,31 @@ export function resolveDeploymentTarget(id: unknown, sku: unknown): EspProfile {
       (profile.skus.length && !(profile.skus as readonly string[]).includes(sku)))) throw invalidManifest('SKU and MCU target disagree');
   return profile;
 }
+
+/**
+ * 有 variants 的板型缺省变体：优先 gx（SenseCAP Indicator 产品默认），否则取列表第一项。
+ * variants 为空时返回 undefined（如 Sticky，不要求 variant）。
+ */
+export function defaultBoardVariant(profile: {variants: readonly string[]}): string | undefined {
+  if (!profile.variants.length) return undefined;
+  if ((profile.variants as readonly string[]).includes('gx')) return 'gx';
+  return profile.variants[0];
+}
+
+/**
+ * 解析 board variant：显式传入须合法；缺省时用 defaultBoardVariant，避免 Indicator Muse
+ * 等路径因 flashSegments 未带 variant 而必然 prepare 失败。
+ */
+export function resolveBoardVariant(profile: EspProfile, requested?: string): string | undefined {
+  if (!profile.variants.length) {
+    if (requested !== undefined) throw invalidManifest('Unknown or missing board variant');
+    return undefined;
+  }
+  if (requested !== undefined && requested !== '') {
+    if (!(profile.variants as readonly string[]).includes(requested)) {
+      throw invalidManifest('Unknown or missing board variant');
+    }
+    return requested;
+  }
+  return defaultBoardVariant(profile);
+}

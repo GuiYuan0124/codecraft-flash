@@ -51,3 +51,31 @@ func LookupTarget(id string) (Profile, error) {
 func (p Profile) validVariant(s string) bool {
 	return (len(p.Variants) == 0 && s == "") || slices.Contains(p.Variants, s)
 }
+
+// DefaultBoardVariant：有 variants 时优先 gx（Indicator 产品默认），否则取列表第一项。
+func (p Profile) DefaultBoardVariant() string {
+	if len(p.Variants) == 0 {
+		return ""
+	}
+	if slices.Contains(p.Variants, "gx") {
+		return "gx"
+	}
+	return p.Variants[0]
+}
+
+// ResolveBoardVariant：显式值须合法；缺省时补 DefaultBoardVariant，避免 Indicator 等板缺 variant 必然失败。
+func (p Profile) ResolveBoardVariant(requested string) (string, error) {
+	if len(p.Variants) == 0 {
+		if requested != "" {
+			return "", invalidManifest("Unknown or missing board variant")
+		}
+		return "", nil
+	}
+	if requested != "" {
+		if !slices.Contains(p.Variants, requested) {
+			return "", invalidManifest("Unknown or missing board variant")
+		}
+		return requested, nil
+	}
+	return p.DefaultBoardVariant(), nil
+}

@@ -2,8 +2,8 @@ import {hostFailure} from './errors.js';
 import {imageSha256} from './factory.js';
 import {flash, type FlashOptions, type FlashResult} from './esp-rom.js';
 import {estimateFlashDuration, type FlashDurationEstimate} from './estimate.js';
-import {buildPlan, type Manifest, type ProgrammingBaud} from './plan.js';
-import {espProfile, type TargetID} from './targets.js';
+import {buildPlan, withResolvedVariant, type Manifest, type ProgrammingBaud} from './plan.js';
+import {espProfile, resolveBoardVariant, type TargetID} from './targets.js';
 
 export interface FlashSegmentInput {
   /** 芯片绝对写入地址（须 4KiB 对齐） */
@@ -16,6 +16,11 @@ export interface FlashSegmentInput {
 
 export interface FlashSegmentsRequest {
   target: TargetID;
+  /**
+   * 板型变体（如 Indicator 的 dx/gx）。可选：有 variants 的 target 缺省补 defaultBoardVariant（优先 gx）。
+   * 写入每段 manifest，避免 Muse flashSegments prepare 因缺 variant 失败。
+   */
+  variant?: string;
   baud?: ProgrammingBaud;
   segments: FlashSegmentInput[];
   /** 整片擦除：本 API 不支持，传入 true 会拒绝（请走设备 full_flash 产品路径） */
@@ -48,6 +53,8 @@ export async function flashSegments(
     throw hostFailure('manifest.invalid', 'prepare', 'flashSegments requires at least one segment');
   }
   const profile = espProfile(request.target);
+  // 先解析 variant 再拼段：Indicator Muse 等必须写入每段 manifest，否则 WASM/buildPlan 仍会拒。
+  const variant = resolveBoardVariant(profile, request.variant);
   const baud = (request.baud ?? profile.defaultBaud) as ProgrammingBaud;
   const prepared: {manifest: Manifest; data: Uint8Array}[] = [];
   let totalBytes = 0;
@@ -73,9 +80,10 @@ export async function flashSegments(
         `segment[${i}] requires data bytes (sha256+sizeBytes-only planning is not executable)`,
       );
     }
-    const manifest: Manifest = {
+    const manifest = withResolvedVariant({
       version: 1,
       target: request.target,
+      ...(variant ? {variant} : {}),
       format: profile.format,
       address: seg.address,
       sizeBytes: data.length,
@@ -83,7 +91,7 @@ export async function flashSegments(
       baud,
       writePolicy: 'full-image',
       erasePolicy: 'touched-sectors',
-    };
+    });
     // 提前 buildPlan，非法地址/越界在连口前失败。
     buildPlan(manifest);
     prepared.push({manifest, data});

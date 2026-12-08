@@ -1,6 +1,6 @@
 import {FlashError,hostFailure} from './errors.js';
 import {withOperationLog, type FlashLogEvent, type Diagnostic} from './log.js';
-import {buildPlan,type Manifest} from './plan.js';
+import {buildPlan,withResolvedVariant,type Manifest} from './plan.js';
 import {espProfile} from './targets.js';
 import {matchesPort} from './transport.js';
 import {claim,release} from './port.js';
@@ -31,10 +31,12 @@ export function verify(port:SerialPort,manifest:Manifest,input:Uint8Array,opts:F
 async function execute(port:SerialPort,manifest:Manifest,input:Uint8Array,opts:FlashOptions,verifyOnly:boolean):Promise<FlashResult>{
  const op=verifyOnly?'verify':'flash';
  return withOperationLog(op,opts.onLog,opts.signal,async emit=>{
-   const plan = buildPlan(manifest);
+   // 传入 WASM 的 manifest 也必须带上解析后的 variant，不能只在 JS buildPlan 返回值里补。
+   const normalized = withResolvedVariant(manifest);
+   const plan = buildPlan(normalized);
    if(input.length!==plan.sizeBytes)throw hostFailure('image.invalid','prepare','Image size mismatch');
    if(!matchesPort(espProfile(plan.target),port))throw hostFailure('transport.bridge_mismatch','connect','Serial bridge mismatch');
-   const request={op,port:'web-serial',manifest,readback:!!opts.readback,writeBlockBytes:opts.writeBlockBytes};
+   const request={op,port:'web-serial',manifest:normalized,readback:!!opts.readback,writeBlockBytes:opts.writeBlockBytes};
    return runCore<FlashResult>(port, request, input, opts, emit);
  });
 }
