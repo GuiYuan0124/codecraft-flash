@@ -133,21 +133,63 @@ pub(crate) fn run(op: &str, target: &str, path: &str, file: &[u8]) -> Result<Val
             error::BRIDGE.failure()
         );
     }
-    let mut port = host::open_serial(&selected, 115200)?;
-    if board == Board::Grove {
-        host::lines(&mut port, false, false)?;
-        sleep(Duration::from_millis(50));
-        host::lines(&mut port, true, true)?;
-        sleep(Duration::from_millis(50));
-    }
-    let mut loader = Loader {
-        board,
-        port: &mut port,
+    // Grove Beginner：与 Hub STK500 回退一致，按 115200→57600→19200 试握手。
+    // 只开单一 115200 时，口已开但 bootloader 在其它波特率会表现为 protocol.invalid_response。
+    let grove_bauds: &[u32] = if board == Board::Grove {
+        &[115_200, 57_600, 19_200]
+    } else {
+        &[115_200]
     };
-    loader.identify()?;
-    result["connectMs"] = json!(connect.elapsed().as_millis() as u64);
-    program(&mut loader, &mut image, &mut result)?;
-    result["elapsedMs"] = json!(started.elapsed().as_millis() as u64);
+    let mut last_err = anyhow::anyhow!("arduino identify failed");
+    let mut connected = false;
+    for &baud in grove_bauds {
+        let mut port = match host::open_serial(&selected, baud) {
+            Ok(p) => p,
+            Err(e) => {
+                last_err = e;
+                continue;
+            }
+        };
+        if board == Board::Grove {
+            // 经典 DTR/RTS 翻转拉进 Optiboot；每档波特率重试一次复位时序
+            if let Err(e) = host::lines(&mut port, false, false) {
+                last_err = e;
+                continue;
+            }
+            sleep(Duration::from_millis(50));
+            if let Err(e) = host::lines(&mut port, true, true) {
+                last_err = e;
+                continue;
+            }
+            sleep(Duration::from_millis(50));
+        }
+        let mut loader = Loader {
+            board,
+            port: &mut port,
+        };
+        match loader.identify() {
+            Ok(()) => {
+                result["connectMs"] = json!(connect.elapsed().as_millis() as u64);
+                result["connectBaud"] = json!(baud);
+                program(&mut loader, &mut image, &mut result)?;
+                result["elapsedMs"] = json!(started.elapsed().as_millis() as u64);
+                connected = true;
+                break;
+            }
+            Err(e) => {
+                // 取消类错误不换波特率；协议/超时则试下一档
+                if error::cancelled(&e) {
+                    return Err(e);
+                }
+                last_err = e;
+                drop(loader);
+                drop(port);
+            }
+        }
+    }
+    if !connected {
+        return Err(last_err);
+    }
     Ok(result)
 }
 
