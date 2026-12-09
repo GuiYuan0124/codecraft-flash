@@ -133,8 +133,9 @@ pub(crate) fn run(op: &str, target: &str, path: &str, file: &[u8]) -> Result<Val
             error::BRIDGE.failure()
         );
     }
-    // Grove Beginner：与 Hub STK500 回退一致，按 115200→57600→19200 试握手。
-    // 只开单一 115200 时，口已开但 bootloader 在其它波特率会表现为 protocol.invalid_response。
+    // Grove Beginner：与 Hub STK500 回退对齐（波特率 + DTR/RTS 复位 + sync 重试）。
+    // 旧实现：单 115200 + (false,false)→(true,true) 短延时，实机常 protocol.invalid_response，
+    // 而同口走 Hub STK500 能烧通——差在复位极性和握手重试，不只是波特率。
     let grove_bauds: &[u32] = if board == Board::Grove {
         &[115_200, 57_600, 19_200]
     } else {
@@ -150,47 +151,111 @@ pub(crate) fn run(op: &str, target: &str, path: &str, file: &[u8]) -> Result<Val
                 continue;
             }
         };
-        if board == Board::Grove {
-            // 经典 DTR/RTS 翻转拉进 Optiboot；每档波特率重试一次复位时序
-            if let Err(e) = host::lines(&mut port, false, false) {
-                last_err = e;
-                continue;
+        let identified = if board == Board::Grove {
+            match grove_identify(&mut port) {
+                Ok(()) => true,
+                Err(e) => {
+                    if error::cancelled(&e) {
+                        return Err(e);
+                    }
+                    last_err = e;
+                    false
+                }
             }
-            sleep(Duration::from_millis(50));
-            if let Err(e) = host::lines(&mut port, true, true) {
-                last_err = e;
-                continue;
+        } else {
+            let mut loader = Loader {
+                board,
+                port: &mut port,
+            };
+            match loader.identify() {
+                Ok(()) => true,
+                Err(e) => {
+                    if error::cancelled(&e) {
+                        return Err(e);
+                    }
+                    last_err = e;
+                    false
+                }
             }
-            sleep(Duration::from_millis(50));
+        };
+        if !identified {
+            drop(port);
+            continue;
         }
         let mut loader = Loader {
             board,
             port: &mut port,
         };
-        match loader.identify() {
-            Ok(()) => {
-                result["connectMs"] = json!(connect.elapsed().as_millis() as u64);
-                result["connectBaud"] = json!(baud);
-                program(&mut loader, &mut image, &mut result)?;
-                result["elapsedMs"] = json!(started.elapsed().as_millis() as u64);
-                connected = true;
-                break;
-            }
-            Err(e) => {
-                // 取消类错误不换波特率；协议/超时则试下一档
-                if error::cancelled(&e) {
-                    return Err(e);
-                }
-                last_err = e;
-                drop(loader);
-                drop(port);
-            }
-        }
+        result["connectMs"] = json!(connect.elapsed().as_millis() as u64);
+        result["connectBaud"] = json!(baud);
+        program(&mut loader, &mut image, &mut result)?;
+        result["elapsedMs"] = json!(started.elapsed().as_millis() as u64);
+        connected = true;
+        break;
     }
     if !connected {
         return Err(last_err);
     }
     Ok(result)
+}
+
+/// Hub STK500 `toggleReset`：DTR=false/RTS=true → DTR=true/RTS=false，并留够 Optiboot 窗口。
+fn grove_toggle_reset(port: &mut host::Port) -> Result<()> {
+    host::lines(port, false, true)?;
+    sleep(Duration::from_millis(60));
+    host::lines(port, true, false)?;
+    sleep(Duration::from_millis(260));
+    Ok(())
+}
+
+/// 复位后串口常有脏字节；不丢弃会让 STK_GET_SYNC 对到垃圾 → protocol.invalid_response。
+fn grove_discard_input(port: &mut host::Port) {
+    let deadline = Instant::now() + Duration::from_millis(40);
+    let mut buf = [0u8; 64];
+    while Instant::now() < deadline {
+        match std::io::Read::read(port, &mut buf) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+}
+
+/// 单档波特率下：周期性复位 + GET_SYNC 重试（对齐 Hub syncBootloader 窗口）。
+fn grove_identify(port: &mut host::Port) -> Result<()> {
+    let sync_deadline = Instant::now() + Duration::from_secs(3);
+    // 强制第一次循环就复位（与 STK500 lastResetAt=0 行为一致）
+    let mut last_reset = Instant::now()
+        .checked_sub(Duration::from_secs(2))
+        .unwrap_or_else(Instant::now);
+    let mut last_err = anyhow::anyhow!("arduino identify failed");
+    while Instant::now() < sync_deadline {
+        monitor::poll()?;
+        if last_reset.elapsed() > Duration::from_millis(1200) {
+            if let Err(e) = grove_toggle_reset(port) {
+                last_err = e;
+                sleep(Duration::from_millis(90));
+                continue;
+            }
+            last_reset = Instant::now();
+            grove_discard_input(port);
+        }
+        let mut loader = Loader {
+            board: Board::Grove,
+            port,
+        };
+        match loader.identify() {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                if error::cancelled(&e) {
+                    return Err(e);
+                }
+                last_err = e;
+                sleep(Duration::from_millis(90));
+            }
+        }
+    }
+    Err(last_err)
 }
 
 fn program<P: Read + Write>(
