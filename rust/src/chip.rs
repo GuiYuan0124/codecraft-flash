@@ -232,9 +232,14 @@ impl Session {
         if self.silicon_id == 9 {
             self.set_reg(0x6000812c, 0, 1)?;
         }
-        // esptool v5.7.0 ESP32S2/P4/S31ROM.hard_reset (native USB-OTG).
-        // External USB-UART bridges reset the chip by driving RTS.
-        if self.usb == (0x303a, self.silicon_id) {
+        // esptool v5.7.0 ESP32S2/P4/S3 ROM.hard_reset：
+        // - USB-OTG：PID 常等于 silicon_id（P4 → 0x0012）
+        // - USB Serial/JTAG：PID 固定 0x1001，不能只用 PID==silicon_id，否则 P4 错落到 RTS
+        //   （D1001 上 RTS 不复位；关口后再抖 DTR/RTS 会掉进崩溃固件）
+        let usb_espressif = self.usb.0 == 0x303a;
+        let usb_serial_jtag = self.usb == (0x303a, 0x1001);
+        let usb_otg_pid_matches_chip = self.usb == (0x303a, self.silicon_id);
+        if usb_espressif && (usb_otg_pid_matches_chip || usb_serial_jtag) {
             let id = self.silicon_id;
             let watchdog = match id {
                 2 if self.reg(0x3f404038)? & (1 << 3) == 0 && self.reg(0x3f408128)? & 1 == 0 => {
@@ -242,6 +247,11 @@ impl Session {
                 }
                 18 => Some((0x50116018, 0x50116000)),
                 32 => Some((0x20801018, 0x20801000)),
+                // USB-Serial/JTAG 常见 silicon：与 connect() 喂狗表对齐
+                9 => Some((0x600080b0, 0x60008098)),
+                12 => Some((0x6000809c, 0x60008084)),
+                5 => Some((0x600080a8, 0x60008090)),
+                23 | 20 => Some((0x600b1c18, 0x600b1c00)),
                 _ => None,
             };
             if let Some((protect, config)) = watchdog {
@@ -252,7 +262,13 @@ impl Session {
                 sleep(Duration::from_millis(500));
                 return Ok(());
             }
+            // 无 WDT 表项的 303A:1001：勿 RTS
+            if usb_serial_jtag {
+                sleep(Duration::from_millis(100));
+                return Ok(());
+            }
         }
+        // 外置 USB-UART：RTS 硬复位
         self.signals(false, true, 100)?;
         self.signals(false, false, 0)
     }

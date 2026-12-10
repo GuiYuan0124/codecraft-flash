@@ -195,26 +195,17 @@ impl Session {
         let mut sync = vec![7, 7, 18, 32];
         sync.extend([0x55; 32]);
         let mut last = anyhow!("sync failed");
-        // ESP32-P4 / 慢枚举口：现场 D1001 常见 transport.timeout@connect。
-        // 相对经典 UART 略加外层轮次与单次 SYNC 等待，仍先走 ROM 默认 115200。
-        let (outer, sync_ms) = if self.usb == (0x303a, 0x1001) {
-            (5usize, 500u64)
+        // 303A:1001（USB Serial/JTAG，如 D1001）：进下载靠 CHIP_PU 上升沿采 GPIO35，
+        // DTR/RTS 脉冲不会拉 RESETn；再打 usb_reset 只会空耗并 transport.timeout。
+        // 约定用户先按住 K3 再点 K2；此处只发 SYNC（等价 --before no-reset）。
+        let usb_serial_jtag = self.usb == (0x303a, 0x1001);
+        let (outer, sync_ms) = if usb_serial_jtag {
+            (8usize, 500u64)
         } else {
             (5usize, 400u64)
         };
         for _ in 0..outer {
-            if self.usb == (0x303a, 0x1001) {
-                // USB Serial/JTAG：对齐 esptool 一类 usb_reset 时序
-                for (d, r, t) in [
-                    (false, false, 100),
-                    (true, false, 100),
-                    (true, true, 0),
-                    (false, true, 100),
-                    (false, false, 0),
-                ] {
-                    self.signals(d, r, t)?;
-                }
-            } else {
+            if !usb_serial_jtag {
                 self.signals(false, true, 100)?;
                 self.signals(true, false, 50)?;
                 self.signals(false, false, 0)?;
