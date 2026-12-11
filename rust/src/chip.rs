@@ -285,6 +285,8 @@ impl Chip {
         let mut retries = 0;
         let (mut s, identity, flash_block, revision) = loop {
             let mut s = Session::open(path, p)?;
+            // 仅首次 connect（expected=None）对片上 USB-JTAG 进一次下载；写中重连不抖线。
+            s.usb_jtag_enter = expected.is_none() && s.usb == (0x303a, 0x1001);
             s.sync()?;
             let chip = Silicon::for_name(&p.chip)?;
             s.qualify(chip)?;
@@ -309,13 +311,25 @@ impl Chip {
             pinned = Some(identity);
             let otg_capable = matches!(chip.id, 2 | 9 | 18 | 32);
             let usb_otg = otg_capable && (s.usb == (0x303a, chip.id) || s.usb == (0, 0));
-            let flash_block = if usb_otg { block.min(2048) } else { block };
+            // 片上 USB Serial/JTAG（303A:1001，如 XIAO 1.47）：
+            // Hub 侧 esptool-js 对 ESP32-S3 的 FLASH_WRITE_SIZE=0x400（1024），
+            // 大块（2048/4096）在 Web Serial 上易把擦扇区期间的应答冲掉 → transport.timeout。
+            let usb_serial_jtag = s.usb == (0x303a, 0x1001);
+            let flash_block = if usb_serial_jtag {
+                block.min(1024)
+            } else if usb_otg {
+                block.min(2048)
+            } else {
+                block
+            };
             let ram_block = if s.watcher {
                 if retries == 0 {
                     64
                 } else {
                     32
                 }
+            } else if usb_serial_jtag {
+                1024
             } else if usb_otg {
                 2048
             } else {
@@ -337,6 +351,19 @@ impl Chip {
                 }
                 Err(e) => return Err(e.context("upload RAM stub")),
             }
+        };
+        // 片上 USB Serial/JTAG（303A:1001，如 XIAO 1.47 / D1001）：Web Serial 上
+        // 921600 易写到中途 transport.timeout；与 Hub D1001_FLASH_BAUD=115200 对齐。
+        let baud = if s.usb == (0x303a, 0x1001) && baud > 115200 {
+            crate::diagnostics::info(
+                "connect",
+                "connect.usb_jtag_baud_cap",
+                None,
+                format_args!("USB Serial/JTAG: cap flash baud {baud} → 115200"),
+            );
+            115200
+        } else {
+            baud
         };
         if baud != s.baud {
             s.ack(0x0f, &words(&[baud, s.baud]), 0)?;

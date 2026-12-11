@@ -38,6 +38,8 @@ pub(crate) struct Session {
     pub(crate) stub: bool,
     pub(crate) silicon_id: u16,
     pub(crate) conservative: bool,
+    /// 仅「首次进下载」对 303A:1001 打一轮 UsbJtagSerialReset；写中重连必须为 false。
+    pub(crate) usb_jtag_enter: bool,
     buffer: [u8; 4096],
     pos: usize,
     end: usize,
@@ -54,6 +56,7 @@ impl Session {
             stub: false,
             silicon_id: 0,
             conservative: false,
+            usb_jtag_enter: false,
             buffer: [0; 4096],
             pos: 0,
             end: 0,
@@ -66,6 +69,10 @@ impl Session {
             sleep(Duration::from_millis(ms));
         }
         Ok(())
+    }
+    /// 丢弃已缓冲的 RX，避免 ROM 启动文本 / 噪声污染下一帧解析。
+    pub(crate) fn discard_rx(&mut self) {
+        self.pos = self.end;
     }
     fn send(&mut self, raw: &[u8]) -> Result<()> {
         slip(raw, &mut self.tx);
@@ -195,17 +202,30 @@ impl Session {
         let mut sync = vec![7, 7, 18, 32];
         sync.extend([0x55; 32]);
         let mut last = anyhow!("sync failed");
-        // 303A:1001（USB Serial/JTAG，如 D1001）：进下载靠 CHIP_PU 上升沿采 GPIO35，
-        // DTR/RTS 脉冲不会拉 RESETn；再打 usb_reset 只会空耗并 transport.timeout。
-        // 约定用户先按住 K3 再点 K2；此处只发 SYNC（等价 --before no-reset）。
+        // 303A:1001：Hub 日志已证失败在 stage=connect。
+        // Hub 回退 esptool-js 对 PID 1001 走 UsbJtagSerialReset 能连上；我们之前少了
+        //「DTR 仍为 1 时拉高 RTS」这一拍，复位后只等 50ms，ROM 启动文本未排空就 SYNC → timeout。
         let usb_serial_jtag = self.usb == (0x303a, 0x1001);
         let (outer, sync_ms) = if usb_serial_jtag {
-            (8usize, 500u64)
+            (10usize, 1000u64)
         } else {
             (5usize, 400u64)
         };
-        for _ in 0..outer {
-            if !usb_serial_jtag {
+        for attempt in 0..outer {
+            if usb_serial_jtag {
+                if self.usb_jtag_enter && attempt == 0 {
+                    // 逐步对齐 esptool-js reset.js UsbJtagSerialReset（含 DTR+RTS 同时为高）
+                    self.signals(false, false, 100)?;
+                    self.signals(true, false, 100)?;
+                    self.signals(true, true, 0)?;
+                    self.signals(false, true, 100)?;
+                    self.signals(false, false, 0)?;
+                    self.usb_jtag_enter = false;
+                    // ROM 启动文本会持续一段时间；排空后再 SYNC
+                    sleep(Duration::from_millis(300));
+                    self.discard_rx();
+                }
+            } else {
                 self.signals(false, true, 100)?;
                 self.signals(true, false, 50)?;
                 self.signals(false, false, 0)?;
@@ -217,6 +237,11 @@ impl Session {
                     Err(e) if error::cancelled(&e) => return Err(e),
                     Err(e) => last = e,
                 }
+            }
+            // 后续轮次仅 SYNC-only；每轮前再丢一次 RX，清掉残留 ASCII
+            if usb_serial_jtag {
+                sleep(Duration::from_millis(50));
+                self.discard_rx();
             }
         }
         Err(last.context("ROM sync"))

@@ -1,6 +1,10 @@
 import {hostFailure} from './errors.js';
 import {imageSha256} from './factory.js';
-import {flash, type FlashOptions, type FlashResult} from './esp-rom.js';
+import {
+  flashSegmentsCore,
+  type FlashOptions,
+  type FlashResult,
+} from './esp-rom.js';
 import {estimateFlashDuration, type FlashDurationEstimate} from './estimate.js';
 import {buildPlan, withResolvedVariant, type Manifest, type ProgrammingBaud} from './plan.js';
 import {espProfile, resolveBoardVariant, type TargetID} from './targets.js';
@@ -25,17 +29,25 @@ export interface FlashSegmentsRequest {
   segments: FlashSegmentInput[];
   /** 整片擦除：本 API 不支持，传入 true 会拒绝（请走设备 full_flash 产品路径） */
   eraseChip?: boolean;
+  /**
+   * 全部段写完后是否 hard_reset。默认 true。
+   * 片上 USB-JTAG 若由 Hub 自行处理复位/写 token，可传 false。
+   */
+  afterReset?: boolean;
 }
 
 export interface FlashSegmentsResult {
   results: FlashResult[];
   totalBytes: number;
   estimate: FlashDurationEstimate;
+  /** 整次同会话墙钟耗时（毫秒），来自 WASM */
+  elapsedMs?: number;
 }
 
 /**
  * 同端口按顺序写入多段（Muse / E100x 全量等）。
- * 每段各自走一次 flash 会话（重连）；地址语义与单段非 0 一致。
+ * **同会话**：只 connect 一次，段间不复位、不关口；避免 USB Serial/JTAG
+ * （303A:1001）每段重连触发 USB_UART_CHIP_RESET → transport.timeout。
  */
 export async function flashSegments(
   port: SerialPort,
@@ -55,7 +67,15 @@ export async function flashSegments(
   const profile = espProfile(request.target);
   // 先解析 variant 再拼段：Indicator Muse 等必须写入每段 manifest，否则 WASM/buildPlan 仍会拒。
   const variant = resolveBoardVariant(profile, request.variant);
-  const baud = (request.baud ?? profile.defaultBaud) as ProgrammingBaud;
+  const portInfo = typeof port.getInfo === 'function' ? port.getInfo() : undefined;
+  const usbJtag =
+    Number(portInfo?.usbVendorId) === 0x303a && Number(portInfo?.usbProductId) === 0x1001;
+  // 片上 USB-JTAG / XIAO 1.47：忽略 Hub 仍可能传入的 921600（与 rust connect 限速一致）
+  const baud = (
+    usbJtag || request.target === 'esp-idf/xiao-s3-147'
+      ? 115200
+      : (request.baud ?? profile.defaultBaud)
+  ) as ProgrammingBaud;
   const prepared: {manifest: Manifest; data: Uint8Array}[] = [];
   let totalBytes = 0;
   for (const [i, seg] of request.segments.entries()) {
@@ -102,9 +122,34 @@ export async function flashSegments(
     totalBytes += data.length;
   }
   const estimate = estimateFlashDuration({totalBytes, baud});
-  const results: FlashResult[] = [];
+
+  // 拼成单一镜像缓冲，一次 WASM 会话写完（段间不复位）。
+  const blob = new Uint8Array(totalBytes);
+  const layout: {manifest: Manifest; offset: number; length: number}[] = [];
+  let cursor = 0;
   for (const item of prepared) {
-    results.push(await flash(port, item.manifest, item.data, opts));
+    blob.set(item.data, cursor);
+    layout.push({manifest: item.manifest, offset: cursor, length: item.data.length});
+    cursor += item.data.length;
   }
-  return {results, totalBytes, estimate};
+
+  // 片上 USB-JTAG：默认写完不 hard_reset（避免 USB 掉线，交给 Hub 写 token/复位）；
+  // 其它桥接默认复位。调用方可显式传 afterReset 覆盖。
+  const afterReset =
+    request.afterReset !== undefined ? request.afterReset : !usbJtag;
+  const core = await flashSegmentsCore(
+    port,
+    {segments: layout, afterReset, writeBlockBytes: opts.writeBlockBytes},
+    blob,
+    opts,
+  );
+
+  return {
+    results: Array.isArray(core.results) ? core.results : [],
+    totalBytes,
+    estimate,
+    ...(typeof core.elapsedMs === 'number' && core.elapsedMs > 0
+      ? {elapsedMs: Math.round(core.elapsedMs)}
+      : {}),
+  };
 }
