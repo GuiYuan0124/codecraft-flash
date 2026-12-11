@@ -30,10 +30,25 @@ export interface FlashSegmentsRequest {
   /** 整片擦除：本 API 不支持，传入 true 会拒绝（请走设备 full_flash 产品路径） */
   eraseChip?: boolean;
   /**
-   * 全部段写完后是否 hard_reset。默认 true。
-   * 片上 USB-JTAG 若由 Hub 自行处理复位/写 token，可传 false。
+   * 全部段写完后是否 hard_reset。
+   * 默认 true（含片上 USB-JTAG / XIAO 1.47）：走芯片 WDT 复位，避免停在下载态黑屏。
+   * Hub 若需写完先写 token 再自行复位，可显式传 false。
    */
   afterReset?: boolean;
+}
+
+/**
+ * 解析 flashSegments 写完是否复位。
+ * 默认 true：含 303A:1001，避免 Muse 多段成功后设备停在下载态需拔插。
+ * 仅当调用方显式传 afterReset 时覆盖。
+ *
+ * @param requestAfterReset 请求里的 afterReset（可缺省）
+ * @returns 是否在全部段写完后 hard_reset
+ */
+export function resolveFlashSegmentsAfterReset(
+  requestAfterReset: boolean | undefined,
+): boolean {
+  return requestAfterReset !== undefined ? requestAfterReset : true;
 }
 
 export interface FlashSegmentsResult {
@@ -133,10 +148,8 @@ export async function flashSegments(
     cursor += item.data.length;
   }
 
-  // 片上 USB-JTAG：默认写完不 hard_reset（避免 USB 掉线，交给 Hub 写 token/复位）；
-  // 其它桥接默认复位。调用方可显式传 afterReset 覆盖。
-  const afterReset =
-    request.afterReset !== undefined ? request.afterReset : !usbJtag;
+  // 默认写完 hard_reset（含 USB-JTAG）：S3 等走 WDT，避免停下载态黑屏；Hub 可显式 false。
+  const afterReset = resolveFlashSegmentsAfterReset(request.afterReset);
   const core = await flashSegmentsCore(
     port,
     {segments: layout, afterReset, writeBlockBytes: opts.writeBlockBytes},

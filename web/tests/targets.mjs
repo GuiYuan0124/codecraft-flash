@@ -46,7 +46,13 @@ test('generic profiles reject mismatched ROM, partition capacity and boot header
   await assert.rejects(flash(older.port,{...m,sha256:hash('sha256',constrained)},constrained),/revision/);
   assert.equal(older.writes(),0);
   const bad=imageFor(c6);
-  await assert.rejects(flash(small.port,{...m,sha256:hash('sha256',bad)},bad),/layout/);
+  // 文案已改为 factory BIN 说明；仍须在写 flash 前拒绝（兼容旧 /layout/ 断言）
+  await assert.rejects(
+    flash(small.port,{...m,sha256:hash('sha256',bad)},bad),
+    (e)=>e instanceof FlashError && (
+      e.code==='image.factory_layout_mismatch' || /layout|factory BIN|bootloader/i.test(e.message)
+    ),
+  );
   assert.equal(small.writes(),0);
 });
 for(const revision of [200,301,302])test('P4 selects the revision-specific RAM stub '+revision,async()=>{

@@ -10,10 +10,18 @@ import {
   withResolvedVariant,
   espProfile,
   flashSegments,
+  resolveFlashSegmentsAfterReset,
+  targets,
 } from '../dist/index.js';
+import {device, BrowserWorker} from './fixtures/rom-fixture.mjs';
+
+globalThis.Worker = BrowserWorker;
 
 const E1001 = 'esp-idf/reterminal-e1001';
 const INDICATOR = 'esp-idf/sensecap-indicator';
+const XIAO147 = 'esp-idf/xiao-s3-147';
+/** 片上 USB Serial/JTAG（XIAO 1.47 / D1001） */
+const USB_JTAG = {usbVendorId: 0x303a, usbProductId: 0x1001};
 
 function sha256Hex(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
@@ -151,4 +159,80 @@ test('flashSegments：Indicator 缺 variant 时补 gx，且 @0 段不走厂测 l
   const m = segmentManifest(INDICATOR, 0, boot);
   assert.equal(m.variant, 'gx');
   await verifyArtifact(buildPlan(m), boot);
+});
+
+test('resolveFlashSegmentsAfterReset：默认 true（含 USB-JTAG）；显式 false 可关', () => {
+  // 黑屏根因曾是 USB-JTAG 默认跳过复位；缺省必须 hard_reset。
+  assert.equal(resolveFlashSegmentsAfterReset(undefined), true);
+  assert.equal(resolveFlashSegmentsAfterReset(true), true);
+  assert.equal(resolveFlashSegmentsAfterReset(false), false);
+});
+
+test('flashSegments：303A:1001 默认走 reset，不出现 reset.skipped', async () => {
+  const profile = targets.find((p) => p.id === XIAO147);
+  assert.ok(profile, 'xiao-s3-147 target missing');
+  const boot = new Uint8Array(4096);
+  boot[0] = 0x11;
+  const app = new Uint8Array(8192);
+  app[0] = 0x22;
+  const fake = device(profile, (profile.physicalBytes ?? 16777216) / 1048576);
+  // 模拟片上 USB-JTAG 口：旧逻辑会因此默认 afterReset=false → 黑屏
+  fake.port.getInfo = () => ({...USB_JTAG});
+  const logs = [];
+  const result = await flashSegments(
+    fake.port,
+    {
+      target: XIAO147,
+      segments: [
+        {address: 0x0, data: boot},
+        {address: 0x10000, data: app},
+      ],
+    },
+    {onLog: (e) => logs.push(e)},
+  );
+  assert.equal(result.results.length, 2);
+  assert.equal(
+    logs.some((e) => e.code === 'reset.skipped'),
+    false,
+    'USB-JTAG 默认不应跳过 hard_reset',
+  );
+  assert.equal(
+    logs.some(
+      (e) =>
+        e.stage === 'reset' &&
+        e.code === 'stage.started' &&
+        /Reset the device/i.test(e.message),
+    ),
+    true,
+    '应发出 reset stage（WDT hard_reset）',
+  );
+});
+
+test('flashSegments：显式 afterReset:false 时仍可跳过复位（Hub 写 token）', async () => {
+  const profile = targets.find((p) => p.id === XIAO147);
+  assert.ok(profile, 'xiao-s3-147 target missing');
+  const boot = new Uint8Array(4096);
+  boot[0] = 0x33;
+  const app = new Uint8Array(4096);
+  app[0] = 0x44;
+  const fake = device(profile, (profile.physicalBytes ?? 16777216) / 1048576);
+  fake.port.getInfo = () => ({...USB_JTAG});
+  const logs = [];
+  await flashSegments(
+    fake.port,
+    {
+      target: XIAO147,
+      afterReset: false,
+      segments: [
+        {address: 0x0, data: boot},
+        {address: 0x10000, data: app},
+      ],
+    },
+    {onLog: (e) => logs.push(e)},
+  );
+  assert.equal(
+    logs.some((e) => e.code === 'reset.skipped'),
+    true,
+    '显式 afterReset:false 必须跳过复位',
+  );
 });
