@@ -182,7 +182,8 @@ fn check_fields(m: &Manifest) -> Result<()> {
         .as_ref()
         .context("missing provisioning declaration")?;
     ensure!(
-        c.protocol == "serial-json-v1"
+        // 硬件当前固件回报 serial-json-v2；Muse 存量仍是 v1，两种都要放行。
+        (c.protocol == "serial-json-v1" || c.protocol == "serial-json-v2")
             && (1..=96).contains(&c.app_id.len())
             && c.app_id
                 .bytes()

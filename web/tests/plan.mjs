@@ -31,6 +31,11 @@ test('Field tooltip and Hub sensecraft_capabilities passthrough',()=>{
   assert.equal(m.precheck_fields[3].maximum,3600);
   assert.equal('sensecraft_capabilities' in m,false);
   assert.equal(buildPlan(m).writeBytes>0,true);
+  // 当前硬件固件声明 serial-json-v2，清单校验必须放行，不能只认 Muse 的 v1。
+  const v2={...m,post_flash_config:{...m.post_flash_config,protocol:'serial-json-v2'}};
+  assert.equal(buildPlan(v2).writeBytes>0,true);
+  const badProtocol={...m,post_flash_config:{...m.post_flash_config,protocol:'serial-json-v3'}};
+  assert.throws(()=>buildPlan(badProtocol));
   const bad={...m,precheck_fields:[{key:'wifi_ssid',name:'Wi-Fi',type:'string',info:'legacy'}]};
   assert.throws(()=>buildPlan(bad));
   const badNum={...m,precheck_fields:[{key:'wifi_ssid',name:'Wi-Fi',type:'string',max_bytes:'32'}]};

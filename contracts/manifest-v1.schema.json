@@ -165,7 +165,7 @@
       ],
       "properties": {
         "protocol": {
-          "const": "serial-json-v1"
+          "enum": ["serial-json-v1", "serial-json-v2"]
         },
         "app_id": {
           "type": "string",
