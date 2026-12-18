@@ -12,6 +12,9 @@ fn pair() -> (Session, serialport::TTYPort) {
             stub: true,
             silicon_id: 9,
             conservative: false,
+            // 测试替身不走「首次进下载」。漏掉这个字段 cargo test 编不过；
+            // 写成 true 会让写中重连再打一轮 UsbJtagSerialReset，和 Session::open 的缺省不一致。
+            usb_jtag_enter: false,
             buffer: [0; 4096],
             pos: 0,
             end: 0,

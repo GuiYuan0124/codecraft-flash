@@ -12,7 +12,8 @@ export interface Field {
   required?: boolean; secret?: boolean; default?: string | number; tooltip?: string;
   max_bytes?: number; minimum?: number; maximum?: number;
 }
-export interface Provision { protocol: 'serial-json-v1'; app_id: string; schema_version: number; baud_rate: number }
+export type SerialJsonProtocol = 'serial-json-v1' | 'serial-json-v2';
+export interface Provision { protocol: SerialJsonProtocol; app_id: string; schema_version: number; baud_rate: number }
 export interface Manifest {
   version: 1; target: TargetID; variant?: string; format: EspProfile['format'];
   address: number; sizeBytes: number; sha256: string; baud: ProgrammingBaud;
@@ -31,7 +32,8 @@ function integer(v: unknown, min: number, max: number): v is number {
 function checkProvision(p: Provision | undefined, fields: Field[] | undefined) {
   if (p === undefined && fields === undefined) return;
   object(p,['protocol','app_id','schema_version','baud_rate']);
-  if (!p || p.protocol !== 'serial-json-v1' || typeof p.app_id !== 'string' || !/^[\w.-]{1,96}$/.test(p.app_id) ||
+  // v1 留给 Muse 存量；当前 CodeCraft 固件走 serial-json-v2，握手时必须原样带回。
+  if (!p || (p.protocol !== 'serial-json-v1' && p.protocol !== 'serial-json-v2') || typeof p.app_id !== 'string' || !/^[\w.-]{1,96}$/.test(p.app_id) ||
       !integer(p.schema_version,1,65535) || !integer(p.baud_rate,9600,921600) || !Array.isArray(fields) || !fields.length || fields.length>64)
     throw invalidManifest('Invalid application configuration declaration');
   const seen = new Set<string>();

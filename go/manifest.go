@@ -192,12 +192,17 @@ var hexDigest = regexp.MustCompile("^[0-9a-f]{64}$")
 var appID = regexp.MustCompile("^[A-Za-z0-9_.-]{1,96}$")
 var fieldKey = regexp.MustCompile("^[A-Za-z][A-Za-z0-9_]{0,63}$")
 
+// supportedConfigProtocol 接受 Muse 存量 v1，以及当前硬件固件的 v2。
+func supportedConfigProtocol(protocol string) bool {
+	return protocol == "serial-json-v1" || protocol == "serial-json-v2"
+}
+
 func validateConfig(m Manifest) error {
 	p := m.PostFlashConfig
 	if p == nil && m.PrecheckFields == nil {
 		return nil
 	}
-	if p == nil || p.Protocol != "serial-json-v1" || !appID.MatchString(p.AppID) || p.SchemaVersion < 1 || p.SchemaVersion > 65535 || p.BaudRate < 9600 || p.BaudRate > 921600 || len(m.PrecheckFields) < 1 || len(m.PrecheckFields) > 64 {
+	if p == nil || !supportedConfigProtocol(p.Protocol) || !appID.MatchString(p.AppID) || p.SchemaVersion < 1 || p.SchemaVersion > 65535 || p.BaudRate < 9600 || p.BaudRate > 921600 || len(m.PrecheckFields) < 1 || len(m.PrecheckFields) > 64 {
 		return invalidManifest("invalid provisioning declaration")
 	}
 	seen := map[string]bool{"prototype": true, "constructor": true}
