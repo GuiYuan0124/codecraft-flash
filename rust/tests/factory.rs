@@ -49,6 +49,21 @@ fn provision_declarations() {
     m["precheck_fields"][0]["key"] = json!("constructor");
     assert!(plan::parse(&serde_json::to_vec(&m).unwrap()).is_err());
 }
+
+#[test]
+fn accept_serial_json_v2_and_reject_unknown_protocol() {
+    // 当前硬件固件回报 serial-json-v2，清单必须放行；v1 仍是 Muse 存量。
+    // 未知协议继续拒绝，避免写参声明被任意字符串绕过。
+    let mut m = manifest();
+    m["post_flash_config"] =
+        json!({"app_id":"test","protocol":"serial-json-v2","schema_version":1,"baud_rate":115200});
+    m["precheck_fields"] = json!([{"key":"token","name":"token","type":"string","required":true}]);
+    assert!(plan::parse(&serde_json::to_vec(&m).unwrap()).is_ok());
+    m["post_flash_config"]["protocol"] = json!("serial-json-v1");
+    assert!(plan::parse(&serde_json::to_vec(&m).unwrap()).is_ok());
+    m["post_flash_config"]["protocol"] = json!("serial-json-v3");
+    assert!(plan::parse(&serde_json::to_vec(&m).unwrap()).is_err());
+}
 #[test]
 fn validate_before_open() {
     let mut m = manifest();
