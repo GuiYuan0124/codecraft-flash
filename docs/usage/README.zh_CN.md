@@ -168,6 +168,9 @@ Go 的 Rust 烧录、校验、识别和配置接口返回 `*flash.FlashError`。
 | 错误码 | 调用方处理 |
 | --- | --- |
 | `chip.mismatch` | 提示选择与当前芯片匹配的目标。 |
+| `chip.not_detected` | 首次连接时 ROM 一直没有应答：设备未进入下载模式、不是 ESP 芯片，或板子不支持自动复位。提示「未识别到可用设备」，不要回退 esptool。写入中途重连失败仍报 `transport.timeout`。 |
+| `transport.busy` | 串口已被占用（同页已打开，或其他程序占着）。提示关闭其他串口连接后重试。Web 端按 `port.open()` 抛出的 `InvalidStateError` / `NetworkError` 归类。 |
+| `transport.open_failed` | 其它打不开串口的情况（权限、设备不存在等）。 |
 | `image.size_mismatch` | 核对 BIN 体积与清单 `sizeBytes`。 |
 | `image.sha256_mismatch` | 核对 BIN 与清单 SHA-256。 |
 | `image.factory_layout_mismatch` | 厂测合并包缺 boot/分区表/app；Muse 多段不应出现此码（应走 `selected-ranges`）。可回退 esptool。 |

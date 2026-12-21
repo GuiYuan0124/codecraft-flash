@@ -3,7 +3,7 @@ import {withOperationLog, type FlashLogEvent, type Diagnostic} from './log.js';
 import {buildPlan,withResolvedVariant,type Manifest} from './plan.js';
 import {espProfile} from './targets.js';
 import {matchesPort} from './transport.js';
-import {claim,release} from './port.js';
+import {claim,openBusy,release} from './port.js';
 import {BrowserLink} from './serial-link.js';
 
 export interface FlashProgress {
@@ -116,6 +116,9 @@ export async function runCore<T>(port:SerialPort|undefined,request:Record<string
  let worker:Worker|undefined,abort:(()=>void)|undefined;
  let primary: FlashError | undefined;
  let inFlight:Promise<unknown>=Promise.resolve();
+ // Rust 核心只能看到「打开失败」，看不到浏览器的异常类型；由绑定层记住是否是占口，
+ // 收到 transport.open_failed 时再改成 transport.busy。
+ let portBusy=false;
  try{
    const transport = port?new BrowserLink(port,request.op!=='config'):undefined;
    link = transport;
@@ -139,7 +142,10 @@ export async function runCore<T>(port:SerialPort|undefined,request:Record<string
          return;
        }
        if(data.type === 'finish'){
-         if(data.failure) reject(new FlashError(data.failure));
+         if(data.failure) reject(new FlashError(
+           portBusy && data.failure.code==='transport.open_failed'
+             ? {...data.failure,code:'transport.busy',message:'Serial port is in use by another connection'}
+             : data.failure));
          else {
            try { resolve(JSON.parse(data.result)); }
            catch(cause) { reject(hostFailure('core.internal',stage,'Invalid Rust result',cause)); }
@@ -150,7 +156,10 @@ export async function runCore<T>(port:SerialPort|undefined,request:Record<string
        inFlight=transport.dispatch(data.op,data.args).then(value=>{
          const copy=value?Uint8Array.from(value):undefined;
          w.postMessage({type:'reply',id:data.id,value:copy},copy?[copy.buffer]:[]);
-       }).catch(()=>w.postMessage({type:'reply',id:data.id,error:'Serial input/output failed'}));
+       }).catch(cause=>{
+         if(data.op==='open' && openBusy(cause))portBusy=true;
+         w.postMessage({type:'reply',id:data.id,error:'Serial input/output failed'});
+       });
      };
      w.postMessage({type:'start',request,bytes,logs:!!emit || (operation==='config' && !!opts.signal),vid:info.usbVendorId??0,pid:info.usbProductId??0},[bytes.buffer]);
    });

@@ -287,7 +287,15 @@ impl Chip {
             let mut s = Session::open(path, p)?;
             // 仅首次 connect（expected=None）对片上 USB-JTAG 进一次下载；写中重连不抖线。
             s.usb_jtag_enter = expected.is_none() && s.usb == (0x303a, 0x1001);
-            s.sync()?;
+            // 写中重连（expected=Some）和 Watcher stub 重试（retries>0）前面已经握上过同一颗芯片，
+            // 再失败仍按串口超时报；只有第一次握不上才说明「没识别到可用的 ESP 设备」。
+            s.sync().map_err(|e| {
+                if expected.is_none() && retries == 0 {
+                    error::not_detected(e)
+                } else {
+                    e
+                }
+            })?;
             let chip = Silicon::for_name(&p.chip)?;
             s.qualify(chip)?;
             let revision = if p.id.starts_with("esp/") || matches!(chip.id, 12 | 18) {
