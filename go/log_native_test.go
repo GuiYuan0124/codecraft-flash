@@ -44,6 +44,7 @@ func TestCoreErrorEnvelope(t *testing.T) {
 		cleanup     bool
 	}{
 		{"chip.mismatch", "connect", false, false},
+		{"chip.not_detected", "connect", false, false},
 		{"transport.io", "write", true, false},
 		{"verify.md5_mismatch", "verify", true, true},
 	} {

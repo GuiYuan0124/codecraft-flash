@@ -168,6 +168,9 @@ Go's Rust-backed flash, verify, probe and configure calls return a `*flash.Flash
 | Code | What the caller can do |
 | --- | --- |
 | `chip.mismatch` | Select the target matching the connected chip. |
+| `chip.not_detected` | The ESP ROM never answered the first connection: the device is not in download mode, is not an ESP chip, or the board cannot auto-reset into ROM. Report that no usable device was detected; do not fall back to esptool. A failed reconnect during a write still reports `transport.timeout`. |
+| `transport.busy` | The serial port is already in use (opened by this page or held by another program). Ask the user to close the other connection and retry. Web classifies `InvalidStateError` and `NetworkError` from `port.open()`. |
+| `transport.open_failed` | The port could not be opened for another reason, such as permissions or a missing device. |
 | `image.size_mismatch` | Check BIN length against manifest `sizeBytes`. |
 | `image.sha256_mismatch` | Check BIN against manifest SHA-256. |
 | `image.factory_layout_mismatch` | Merged factory image missing boot/partition/app; Muse multi-segment should not hit this (`selected-ranges`). May fall back to esptool. |

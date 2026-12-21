@@ -41,6 +41,12 @@ pub(crate) const UPGRADE_TABLE: Kind = Kind(
     "The installed partition table differs from the upgrade image",
 );
 pub(crate) const CHIP: Kind = Kind("chip.mismatch", "ESP ROM chip ID mismatch");
+/// 首次连接时 ROM SYNC 始终没有合法应答：设备未进入下载模式、不是 ESP 芯片，
+/// 或板子不支持自动复位进 ROM。与写入中途的 transport.timeout 分开，调用方才能提示「未识别到设备」。
+pub(crate) const NOT_DETECTED: Kind = Kind(
+    "chip.not_detected",
+    "No ESP ROM response; the device is not in download mode or is not a supported ESP device",
+);
 pub(crate) const PROTECTED: Kind = Kind("chip.protected", "Protected ESP chip");
 pub(crate) const UNSUPPORTED: Kind = Kind(
     "chip.unsupported_revision",
@@ -126,6 +132,19 @@ pub struct FlashError {
 pub(crate) fn at(error: anyhow::Error, address: usize) -> anyhow::Error {
     let failure = FlashError::classify(&error).at(address);
     error.context(failure)
+}
+
+/// 把首次 ROM 握手失败归为 chip.not_detected。
+///
+/// 只改「收不到 ROM 应答」（超时）和「收到的不是 ROM 帧」（协议错）两类；
+/// 串口 IO 失败、取消等保持原码，避免把拔线、用户取消误报成「设备不支持」。
+pub(crate) fn not_detected(error: anyhow::Error) -> anyhow::Error {
+    let code = FlashError::classify(&error).code;
+    if code == TIMEOUT.0 || code == PROTOCOL.0 {
+        error.context(NOT_DETECTED.failure())
+    } else {
+        error
+    }
 }
 
 pub(crate) fn cancelled(error: &anyhow::Error) -> bool {
@@ -233,5 +252,20 @@ mod tests {
             ("transport.io", "write", Some(4096))
         );
         assert!(!f.message.contains("private diagnostic"));
+    }
+
+    #[test]
+    fn rom_sync_without_reply_is_not_detected_but_io_and_cancel_keep_their_codes() {
+        stage("connect");
+        for kind in [TIMEOUT, PROTOCOL] {
+            let e = not_detected(anyhow::Error::new(kind.failure()).context("ROM sync"));
+            let f = FlashError::classify(&e);
+            assert_eq!((f.code, f.stage), ("chip.not_detected", "connect"));
+        }
+        let io = not_detected(io::Error::other("private diagnostic").into());
+        assert_eq!(FlashError::classify(&io).code, "transport.io");
+        let cancel = not_detected(CANCEL.failure().into());
+        assert!(cancelled(&cancel));
+        assert_eq!(FlashError::classify(&cancel).code, "operation.cancelled");
     }
 }
