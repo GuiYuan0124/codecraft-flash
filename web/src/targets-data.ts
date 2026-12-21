@@ -42,7 +42,11 @@ export default [
       460800,
       921600
     ],
-    "defaultBaud": 115200
+    "defaultBaud": 115200,
+    "usb": {
+      "usbVendorId": 6790,
+      "usbProductId": 29987
+    }
   },
   {
     "id": "esp-idf/reterminal-e1002",
@@ -88,7 +92,11 @@ export default [
       460800,
       921600
     ],
-    "defaultBaud": 115200
+    "defaultBaud": 115200,
+    "usb": {
+      "usbVendorId": 6790,
+      "usbProductId": 21971
+    }
   },
   {
     "id": "esp-idf/sensecap-indicator",
